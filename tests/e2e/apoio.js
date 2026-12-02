@@ -1,0 +1,181 @@
+import { expect } from '@playwright/test'
+
+/**
+ * Dia no formato que a API devolve. Os totais viajam como texto com duas casas,
+ * e a tela os formata para o padrão brasileiro.
+ */
+export function criarDia(extra = {}) {
+  return {
+    id: 17,
+    ativo: true,
+    dataInicio: '2026-12-02',
+    horaInicio: '08:15:00',
+    estado: 'EM_ANDAMENTO',
+    encerradoEm: null,
+    iniciadoEmDataAnterior: false,
+    totalLancamentos: 0,
+    totalEntradas: '0.00',
+    totalDespesas: '0.00',
+    totalSangrias: '0.00',
+    resultado: '0.00',
+    ...extra,
+  }
+}
+
+function json(corpo, status = 200) {
+  return {
+    status,
+    contentType: 'application/json',
+    body: JSON.stringify(corpo),
+  }
+}
+
+const somar = (a, b) => (Number(a) + Number(b)).toFixed(2)
+
+/**
+ * Substitui a API por respostas controladas. A tela usa caminhos relativos, então
+ * os testes de tela não precisam de banco nem do back-end ligado.
+ *
+ * `responderVenda` e `responderEncerramento` permitem simular recusas: recebem a
+ * tentativa e o estado, e devolvem a resposta pronta quando querem interceptar.
+ * Sem resposta devolvida, a simulação segue o caminho de sucesso.
+ */
+export async function prepararApi(
+  page,
+  { dia = criarDia(), encerrados = [], responderVenda, responderEncerramento } = {}
+) {
+  const estado = {
+    dia,
+    encerrados,
+    tentativas: [],
+    vendas: [],
+    leiturasDoDia: 0,
+    encerramentos: 0,
+  }
+
+  await page.route('**/api/v1/**', async (rota) => {
+    const requisicao = rota.request()
+    const metodo = requisicao.method()
+    const caminho = new URL(requisicao.url()).pathname
+
+    if (metodo === 'GET' && caminho === '/api/v1/dias/atual') {
+      estado.leiturasDoDia += 1
+      return rota.fulfill(json(estado.dia))
+    }
+
+    if (metodo === 'GET' && caminho === '/api/v1/dias/encerrados') {
+      return rota.fulfill(json({ itens: estado.encerrados }))
+    }
+
+    if (metodo === 'POST' && caminho === '/api/v1/dias/atual/encerrar') {
+      estado.encerramentos += 1
+      const corpo = requisicao.postDataJSON() ?? {}
+
+      if (responderEncerramento) {
+        const resposta = await responderEncerramento({ corpo, estado, rota })
+        if (resposta) return rota.fulfill(resposta)
+      }
+
+      const diaId = Number(corpo.diaId)
+      if (!Number.isFinite(diaId)) {
+        return rota.fulfill(
+          json({ sucesso: false, mensagem: 'Informe o dia que está sendo encerrado.' }, 422)
+        )
+      }
+      if (diaId !== Number(estado.dia.id)) {
+        return rota.fulfill(
+          json(
+            {
+              sucesso: false,
+              mensagem:
+                'Este dia já foi encerrado. A tela foi atualizada para o dia em andamento.',
+            },
+            422
+          )
+        )
+      }
+      if (Number(estado.dia.totalLancamentos) === 0) {
+        return rota.fulfill(
+          json(
+            {
+              sucesso: false,
+              mensagem: 'Este dia não tem movimentações e não pode ser encerrado.',
+            },
+            422
+          )
+        )
+      }
+
+      const encerrado = {
+        ...estado.dia,
+        estado: 'ENCERRADO',
+        encerradoEm: '2026-12-02T23:48:12-03:00',
+      }
+      const novo = criarDia({ id: Number(estado.dia.id) + 1, horaInicio: '23:48:12' })
+      estado.dia = novo
+      estado.encerrados = [encerrado, ...estado.encerrados]
+      return rota.fulfill(json({ diaEncerrado: encerrado, diaEmAndamento: novo }))
+    }
+
+    const venda = /^\/api\/v1\/dias\/(\d+)\/lancamentos$/.exec(caminho)
+    if (metodo === 'POST' && venda) {
+      const diaId = Number(venda[1])
+      const corpo = requisicao.postDataJSON() ?? {}
+      const tentativa = { diaId, ...corpo }
+      estado.tentativas.push(tentativa)
+
+      if (responderVenda) {
+        const resposta = await responderVenda({ tentativa, estado, rota })
+        if (resposta) return rota.fulfill(resposta)
+      }
+
+      const id = 4800 + estado.vendas.length
+      estado.vendas.push({ id, ...tentativa })
+      estado.dia = {
+        ...estado.dia,
+        totalLancamentos: Number(estado.dia.totalLancamentos) + 1,
+        totalEntradas: somar(estado.dia.totalEntradas, corpo.valor),
+        resultado: somar(estado.dia.resultado, corpo.valor),
+      }
+      return rota.fulfill(
+        json(
+          {
+            id,
+            diaId,
+            tipo: 'VENDA',
+            origem: 'MANUAL',
+            registradoEm: '2026-12-02T12:00:00-03:00',
+            ...corpo,
+          },
+          201
+        )
+      )
+    }
+
+    return rota.fulfill(
+      json({ sucesso: false, mensagem: `Rota não simulada: ${metodo} ${caminho}` }, 500)
+    )
+  })
+
+  return estado
+}
+
+export async function preencherVenda(page, { valor = '32,50', canal = 'iFood', formaPagamento = 'PIX', descricao } = {}) {
+  if (valor) await page.getByLabel('Valor da venda').fill(valor)
+  if (canal) await page.getByRole('radio', { name: canal, exact: true }).click()
+  if (formaPagamento) {
+    await page.getByRole('radio', { name: formaPagamento, exact: true }).click()
+  }
+  if (descricao) {
+    await page.getByLabel('Pedido ou observação (opcional)').fill(descricao)
+  }
+}
+
+export async function confirmarVenda(page) {
+  await page.getByRole('button', { name: 'Registrar venda' }).click()
+}
+
+export async function abrirTelaDoDia(page) {
+  await page.goto('/')
+  await expect(page.getByRole('form', { name: 'Registrar venda' })).toBeVisible()
+}
