@@ -5,6 +5,10 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 ## Não lançado
 
 ### Adicionado
+* Painel de resumo do dia, lido do servidor pela rota do resumo: dinheiro em gaveta (vendas em dinheiro menos saídas da gaveta, com sangrias), recebimentos digitais com o detalhe por forma de pagamento, total de entradas, despesas sem a sangria, sangrias e resultado do dia, com o início do dia em dd/mm/aaaa hh:mm. O troco inicial, o valor recebido e o troco não entram em nenhum total.
+* O painel é pedido de novo depois de cada venda ou saída registrada e sempre que a aba Vendas do dia volta a ser exibida, sem recarregar a página e sem atualização periódica, e só a resposta do pedido mais recente vale.
+* Avisos de atenção quando o dinheiro em gaveta ou o resultado do dia ficam negativos, em texto e em cor, sem bloquear nenhum lançamento.
+* Falhas do painel: carregamento sem zeros até o primeiro resumo, aviso de que os totais não foram atualizados mantendo os últimos valores, botão Tentar de novo, e recarga do dia em andamento quando o dia exibido não existe mais.
 * Registro de saída de caixa, na aba Nova saída da tela do dia, ao lado da Nova venda: valor, categoria (Pagamento de Motoboy, Compra de Insumos, Compra Emergencial, Outras Despesas ou Sangria), origem do recurso (Dinheiro da gaveta ou Conta/PIX) e descrição opcional, com as mesmas mensagens da API, validação de todos os campos antes do envio, limpeza do formulário depois do sucesso e proteção contra o toque duplo.
 * Na sangria, a origem fica fixa em Dinheiro da gaveta, Conta/PIX fica indisponível e a tela avisa que a sangria sempre sai do dinheiro da gaveta.
 * Recusas da saída: mensagem junto do campo indicado, aviso geral para campo que o formulário não tem, recarga do dia em andamento quando o dia foi encerrado ou não existe, e aviso de falha mantendo o que foi digitado.
@@ -17,3 +21,6 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 * Esteira do GitHub Actions com os testes unitários, a versão de produção e os testes de tela a cada pedido de merge.
 * Calculadora de troco na venda em dinheiro: campo de valor recebido, atalhos de valor exato e de notas de R$ 10, R$ 20, R$ 50, R$ 100 e R$ 200, e o troco em destaque enquanto o operador digita, ou quanto falta para cobrir a venda. O troco mostrado é só uma prévia em centavos exatos, e o que vale é o calculado pelo servidor.
 * O valor recebido é validado antes do envio, com as mesmas mensagens da API, vai para a API só na venda em dinheiro e é descartado ao trocar a forma de pagamento e depois de uma venda registrada. O troco nunca é enviado.
+
+### Alterado
+* O início do dia passa a ser mostrado como dd/mm/aaaa hh:mm junto dos totais, e a quantidade de lançamentos do dia passa para o topo da tela.

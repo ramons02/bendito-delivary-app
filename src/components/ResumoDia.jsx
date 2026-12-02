@@ -1,14 +1,15 @@
-import { formatarData, formatarDataHora, formatarHora, formatarMoeda } from '../utils/formato.js'
+import { formatarData, formatarDataHora } from '../utils/formato.js'
 
 /**
- * Topo do dia e painel de totais. A data e a hora exibidas são as que o servidor
- * gravou no início do dia, e o aviso de dia anterior não bloqueia o registro.
+ * Topo do dia: selo, quantidade de lançamentos e fechamento do caixa. Os totais
+ * vêm do painel de resumo, recebido como filho, e o aviso de dia anterior não
+ * bloqueia o registro.
  */
-export default function ResumoDia({ dia, onFechar, mensagem }) {
+export default function ResumoDia({ dia, onFechar, mensagem, children }) {
   const iniciadoAntes = Boolean(dia.iniciadoEmDataAnterior)
   const vazio = Number(dia.totalLancamentos ?? 0) === 0
   const encerrado = dia.estado === 'ENCERRADO'
-  const resultado = Number(dia.resultado ?? 0)
+  const quantidade = Number(dia.totalLancamentos ?? 0)
 
   return (
     <section className="painel" aria-label="Resumo do dia">
@@ -16,7 +17,7 @@ export default function ResumoDia({ dia, onFechar, mensagem }) {
         <div>
           <div className="selo-aberto">{iniciadoAntes ? 'Dia em andamento' : 'Vendas de hoje'}</div>
           <p className="texto-suave">
-            Dia em andamento desde {formatarData(dia.dataInicio)} às {formatarHora(dia.horaInicio)}
+            {quantidade === 1 ? '1 lançamento no dia' : `${quantidade} lançamentos no dia`}
           </p>
         </div>
         <div className="painel-acao">
@@ -45,37 +46,7 @@ export default function ResumoDia({ dia, onFechar, mensagem }) {
         </p>
       )}
 
-      <div className="grade-kpi">
-        <div className="kpi kpi-destaque">
-          <span className="kpi-rotulo">Total de entradas</span>
-          <strong className="kpi-valor">{formatarMoeda(dia.totalEntradas)}</strong>
-          <span className="kpi-nota">
-            {Number(dia.totalLancamentos ?? 0) === 1
-              ? '1 lançamento no dia'
-              : `${Number(dia.totalLancamentos ?? 0)} lançamentos no dia`}
-          </span>
-        </div>
-        <div className="kpi">
-          <span className="kpi-rotulo">Despesas</span>
-          <strong className="kpi-valor negativo">{formatarMoeda(dia.totalDespesas)}</strong>
-          <span className="kpi-nota">Motoboy, insumos e outros gastos</span>
-        </div>
-        <div className="kpi">
-          <span className="kpi-rotulo">Sangrias</span>
-          <strong className="kpi-valor">{formatarMoeda(dia.totalSangrias)}</strong>
-          <span className="kpi-nota">Retirada de dinheiro, não entra no resultado</span>
-        </div>
-        <div className={`kpi ${resultado < 0 ? 'kpi-alerta' : ''}`}>
-          <span className="kpi-rotulo">Resultado do dia</span>
-          <strong className={`kpi-valor ${resultado < 0 ? 'negativo' : 'positivo'}`}>
-            {formatarMoeda(dia.resultado)}
-          </strong>
-          {resultado < 0 && (
-            <span className="kpi-aviso">Atenção: o resultado do dia está negativo.</span>
-          )}
-          <span className="kpi-nota">Entradas menos despesas</span>
-        </div>
-      </div>
+      {children}
 
       {encerrado && (
         <div className="aviso-atencao" role="alert">

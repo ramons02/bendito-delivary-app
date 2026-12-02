@@ -39,7 +39,7 @@ export function testesDiaPersistencia() {
 
     await page.close()
     const outra = await context.newPage()
-    await prepararApi(outra, { dia: estado.dia })
+    await prepararApi(outra, { dia: estado.dia, vendas: estado.vendas, saidas: estado.saidas })
     await abrirTelaDoDia(outra)
     await expect(outra.getByText('1 lançamento no dia')).toBeVisible()
     await expect(outra.getByText('R$ 32,50').first()).toBeVisible()
@@ -52,7 +52,7 @@ function testeTopoHoje() {
     await abrirTelaDoDia(page)
 
     await expect(page.getByText('Vendas de hoje')).toBeVisible()
-    await expect(page.getByText('Dia em andamento desde 02/12/2026 às 08:15')).toBeVisible()
+    await expect(page.getByText('Dia em andamento desde 02/12/2026 08:15')).toBeVisible()
   })
 }
 
@@ -64,7 +64,7 @@ function testeTopoDataAnterior() {
     await abrirTelaDoDia(page)
 
     await expect(page.getByText('Dia em andamento', { exact: true })).toBeVisible()
-    await expect(page.getByText('Dia em andamento desde 01/12/2026 às 18:02')).toBeVisible()
+    await expect(page.getByText('Dia em andamento desde 01/12/2026 18:02')).toBeVisible()
   })
 }
 

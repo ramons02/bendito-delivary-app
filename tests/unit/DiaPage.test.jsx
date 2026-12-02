@@ -5,11 +5,17 @@ import { MENSAGENS_DIA } from '../../src/constants/venda.js'
 import DiaPage from '../../src/pages/DiaPage.jsx'
 import { ErroApi } from '../../src/services/api.js'
 import { buscarDiaAtual, encerrarDia } from '../../src/services/diaService.js'
+import { obterResumo } from '../../src/services/resumoDiaService.js'
+import { resumoZeradoPorDia } from './apoioResumo.js'
 import { registrarVenda } from '../../src/services/lancamentoService.js'
 
 vi.mock('../../src/services/diaService.js', () => ({
   buscarDiaAtual: vi.fn(),
   encerrarDia: vi.fn(),
+}))
+
+vi.mock('../../src/services/resumoDiaService.js', () => ({
+  obterResumo: vi.fn(),
 }))
 
 vi.mock('../../src/services/lancamentoService.js', () => ({
@@ -42,6 +48,7 @@ async function preencherVenda(user) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  obterResumo.mockImplementation(async (diaId) => resumoZeradoPorDia(diaId))
 })
 
 describe('DiaPage, encerramento', () => {
@@ -68,8 +75,8 @@ describe('DiaPage, encerramento', () => {
     ).toBeInTheDocument()
     expect(encerrarDia).toHaveBeenCalledWith(17)
     expect(buscarDiaAtual).toHaveBeenCalledTimes(2)
-    expect(screen.getByText(/Dia em andamento desde 02\/12\/2026 às 23:48/)).toBeInTheDocument()
-    expect(screen.getAllByText('R$ 0,00').length).toBeGreaterThanOrEqual(4)
+    expect(await screen.findByText(/Dia em andamento desde 02\/12\/2026 23:48/)).toBeInTheDocument()
+    expect((await screen.findAllByText('R$ 0,00')).length).toBeGreaterThanOrEqual(4)
     expect(screen.getByRole('button', { name: 'Fechar o caixa do dia' })).toBeDisabled()
     expect(screen.getByLabelText('Valor da venda')).toBeEnabled()
   })
@@ -101,7 +108,7 @@ describe('DiaPage, encerramento', () => {
     expect(await screen.findByText(MENSAGENS_DIA.DIA_JA_ENCERRADO)).toBeInTheDocument()
     await waitFor(() => expect(buscarDiaAtual).toHaveBeenCalledTimes(2))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByText(/Dia em andamento desde 02\/12\/2026 às 23:48/)).toBeInTheDocument()
+    expect(await screen.findByText(/Dia em andamento desde 02\/12\/2026 23:48/)).toBeInTheDocument()
   })
 
   it('venda recusada por dia encerrado recarrega o dia e passa a enviar o dia novo', async () => {
@@ -120,7 +127,7 @@ describe('DiaPage, encerramento', () => {
 
     expect(await screen.findByText(MENSAGENS_DIA.DIA_ENCERRADO)).toBeInTheDocument()
     await waitFor(() =>
-      expect(screen.getByText(/Dia em andamento desde 02\/12\/2026 às 23:48/)).toBeInTheDocument()
+      expect(screen.getByText(/Dia em andamento desde 02\/12\/2026 23:48/)).toBeInTheDocument()
     )
     expect(screen.getByLabelText('Valor da venda')).toHaveValue('32,50')
 
