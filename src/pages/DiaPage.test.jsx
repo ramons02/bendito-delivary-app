@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import DiaPage from './DiaPage.jsx'
 import { buscarDiaAtual } from '../services/diaService.js'
 import { obterResumo } from '../services/resumoDiaService.js'
+import { listar } from '../services/lancamentoService.js'
 import { resumoZeradoPorDia } from '../../tests/unit/apoioResumo.js'
 
 vi.mock('../services/diaService.js', () => ({
@@ -16,6 +17,7 @@ vi.mock('../services/resumoDiaService.js', () => ({
 }))
 
 vi.mock('../services/lancamentoService.js', () => ({
+  listar: vi.fn(async (diaId) => ({ diaId, estado: 'EM_ANDAMENTO', itens: [] })),
   registrarVenda: vi.fn(),
 }))
 
@@ -65,6 +67,8 @@ describe('DiaPage, abertura sem etapa de caixa', () => {
     expect((await screen.findAllByText('R$ 0,00')).length).toBeGreaterThanOrEqual(4)
     expect(screen.getByText('0 lançamentos no dia')).toBeInTheDocument()
     expect(screen.getByText('Não há lançamentos para fechar.')).toBeInTheDocument()
+    expect(await screen.findByText('Ainda não houve lançamentos neste dia.')).toBeInTheDocument()
+    expect(listar).toHaveBeenCalledWith(17)
   })
 
   it('avisa quando o dia começou em data anterior sem bloquear o formulário', async () => {
