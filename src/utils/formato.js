@@ -35,3 +35,37 @@ export function formatarMoeda(valor) {
   })
   return `${sinal}R$ ${texto}`
 }
+
+/**
+ * Valor decimal da API, como "1234.50" ou "-50.00", mostrado como "R$ 1.234,50"
+ * ou "-R$ 50,00". Trabalha só sobre o texto: não soma, não arredonda e não
+ * depende do separador que o navegador usaria.
+ */
+export function formatarMoedaTexto(valor) {
+  const texto = String(valor ?? '').trim()
+  const encontrado = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(texto)
+  if (!encontrado) return formatarMoeda(valor)
+  const [, sinal, inteiro, decimais = ''] = encontrado
+  const semZerosAEsquerda = inteiro.replace(/^0+(?=\d)/, '')
+  const milhares = semZerosAEsquerda.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  const centavos = decimais.padEnd(2, '0')
+  const zero = /^0+$/.test(semZerosAEsquerda) && /^0+$/.test(centavos)
+  return `${sinal && !zero ? '-' : ''}R$ ${milhares},${centavos}`
+}
+
+/**
+ * Início do dia como "dd/mm/aaaa hh:mm", montado por troca de texto a partir da
+ * data AAAA-MM-DD e da hora HH:MM:SS, sem criar data no fuso do dispositivo.
+ */
+export function formatarInicio(dataInicio, horaInicio) {
+  const data = formatarData(dataInicio)
+  const hora = formatarHora(horaInicio)
+  return hora ? `${data} ${hora}` : data
+}
+
+/** Verdadeiro quando o texto decimal é maior que zero, sem converter em número. */
+export function decimalPositivo(valor) {
+  const texto = String(valor ?? '').trim()
+  if (texto.startsWith('-')) return false
+  return /[1-9]/.test(texto)
+}

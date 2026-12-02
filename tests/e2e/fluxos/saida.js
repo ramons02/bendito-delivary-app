@@ -186,7 +186,7 @@ export function testesSaidaValidacao() {
     await confirmarSaida(page)
 
     await expect(page.getByText(MENSAGEM_DIA_ENCERRADO)).toBeVisible()
-    await expect(page.getByText('Dia em andamento desde 02/12/2026 às 23:48')).toBeVisible()
+    await expect(page.getByText('Dia em andamento desde 02/12/2026 23:48')).toBeVisible()
     await expect(page.getByLabel('Valor da saída')).toHaveValue('45,00')
     await expect(page.getByLabel('Descrição (opcional)')).toHaveValue('Gás')
     expect(estado.saidas).toHaveLength(0)

@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Fechamento from '../components/Fechamento.jsx'
 import FormSaida from '../components/FormSaida.jsx'
 import FormVenda from '../components/FormVenda.jsx'
+import PainelResumo from '../components/PainelResumo.jsx'
 import ResumoDia from '../components/ResumoDia.jsx'
 import { MENSAGENS_DIA } from '../constants/venda.js'
 import { buscarDiaAtual, encerrarDia } from '../services/diaService.js'
+import { obterResumo } from '../services/resumoDiaService.js'
 
 export default function DiaPage() {
   const [dia, setDia] = useState(null)
@@ -15,6 +17,17 @@ export default function DiaPage() {
   const [encerrando, setEncerrando] = useState(false)
   const [erroFechamento, setErroFechamento] = useState('')
   const [tipoLancamento, setTipoLancamento] = useState('venda')
+  const [resumo, setResumo] = useState(null)
+  // null quando o último pedido deu certo; 'resumo' quando o resumo falhou;
+  // 'dia' quando falhou a recarga do dia atual depois de um 404 do resumo.
+  const [falhaResumo, setFalhaResumo] = useState(null)
+  const [tentando, setTentando] = useState(false)
+  // Numeração dos pedidos: só a resposta do mais recente é aplicada.
+  const pedidoAtual = useRef(0)
+  const diaExibido = useRef(null)
+  // Dia que passou a ser exibido por causa de um 404 do resumo: o pedido do
+  // resumo dele não recarrega o dia de novo, para não entrar em laço.
+  const diaDeRecarga = useRef(null)
 
   const carregarDia = useCallback(async ({ silencioso = false } = {}) => {
     if (!silencioso) setCarregando(true)
@@ -35,14 +48,88 @@ export default function DiaPage() {
     carregarDia()
   }, [carregarDia])
 
+  const pedirResumo = useCallback(async (diaId, { permitirRecarga = true } = {}) => {
+    const numero = ++pedidoAtual.current
+    setTentando(true)
+    try {
+      const dados = await obterResumo(diaId)
+      if (numero !== pedidoAtual.current) return
+      setResumo(dados)
+      setFalhaResumo(null)
+      setTentando(false)
+    } catch (falha) {
+      if (numero !== pedidoAtual.current) return
+      if (falha?.status === 404 && permitirRecarga) {
+        // O dia exibido não existe mais: os valores dele são descartados e o
+        // dia atual é relido, uma vez por falha.
+        setResumo(null)
+        await recarregarDiaDoResumo()
+        return
+      }
+      setFalhaResumo('resumo')
+      setTentando(false)
+    }
+    // recarregarDiaDoResumo é declarada abaixo e só usa refs e setters estáveis,
+    // então a primeira versão das duas funções vale para toda a vida da tela.
+  }, [])
+
+  const recarregarDiaDoResumo = useCallback(async () => {
+    const numero = ++pedidoAtual.current
+    setTentando(true)
+    let atual
+    try {
+      atual = await buscarDiaAtual()
+    } catch {
+      if (numero !== pedidoAtual.current) return
+      setFalhaResumo('dia')
+      setTentando(false)
+      return
+    }
+    if (numero !== pedidoAtual.current) return
+    if (atual.id === diaExibido.current) {
+      setDia(atual)
+      pedirResumo(atual.id, { permitirRecarga: false })
+    } else {
+      diaDeRecarga.current = atual.id
+      setDia(atual)
+    }
+  }, [pedirResumo])
+
+  // Cada troca do dia exibido volta ao carregamento, sem valores do dia anterior,
+  // e pede o resumo do dia novo. A montagem da tela, que acontece sempre que a
+  // aba do caixa volta a ser exibida, também passa por aqui.
+  const diaId = dia?.id
+  useEffect(() => {
+    if (diaId === undefined || diaId === null) return
+    diaExibido.current = diaId
+    const veioDeRecarga = diaDeRecarga.current === diaId
+    diaDeRecarga.current = null
+    setResumo(null)
+    setFalhaResumo(null)
+    pedirResumo(diaId, { permitirRecarga: !veioDeRecarga })
+  }, [diaId, pedirResumo])
+
+  // Relê o dia e, se ele continua o mesmo, pede o resumo de novo. Se o dia
+  // mudou, a troca do dia exibido já pede o resumo do dia novo.
+  const atualizarDiaEResumo = async () => {
+    const anterior = diaExibido.current
+    const atual = await carregarDia({ silencioso: true })
+    if (!atual || atual.id === anterior) pedirResumo(anterior)
+  }
+
   const aoRegistrar = () => {
     setMensagem('')
-    carregarDia({ silencioso: true })
+    atualizarDiaEResumo()
   }
 
   const aoAtualizarDia = async () => {
     setMensagem('')
-    await carregarDia({ silencioso: true })
+    await atualizarDiaEResumo()
+  }
+
+  const tentarResumoDeNovo = () => {
+    if (falhaResumo === 'dia') recarregarDiaDoResumo()
+    else pedirResumo(diaExibido.current)
   }
 
   const confirmarFechamento = async () => {
@@ -111,7 +198,14 @@ export default function DiaPage() {
           setErroFechamento('')
           setConfirmando(true)
         }}
-      />
+      >
+        <PainelResumo
+          resumo={resumo}
+          falhou={falhaResumo !== null}
+          tentando={tentando}
+          onTentarDeNovo={tentarResumoDeNovo}
+        />
+      </ResumoDia>
 
       <section className="cartao lancar">
         <div className="seletor" role="tablist" aria-label="Tipo de lançamento">

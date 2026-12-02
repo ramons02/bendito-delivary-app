@@ -25,7 +25,7 @@ export function testesFechamento() {
     await expect(page.getByText('Caixa encerrado. O novo dia já está em andamento.')).toBeVisible()
     await expect(janela).toBeHidden()
     await expect(page.getByText('0 lançamentos no dia')).toBeVisible()
-    await expect(page.getByText('Dia em andamento desde 02/12/2026 às 23:48')).toBeVisible()
+    await expect(page.getByText('Dia em andamento desde 02/12/2026 23:48')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Fechar o caixa do dia' })).toBeDisabled()
     await expect(page.getByLabel('Valor da venda')).toBeEnabled()
     expect(estado.encerramentos).toBe(1)
@@ -70,7 +70,7 @@ export function testesDiaEncerrado() {
     await confirmarVenda(page)
 
     await expect(page.getByText(MENSAGEM_DIA_ENCERRADO)).toBeVisible()
-    await expect(page.getByText('Dia em andamento desde 02/12/2026 às 23:48')).toBeVisible()
+    await expect(page.getByText('Dia em andamento desde 02/12/2026 23:48')).toBeVisible()
     await expect(page.getByLabel('Valor da venda')).toHaveValue('27,90')
     await expect(page.getByLabel('Pedido ou observação (opcional)')).toHaveValue('Marmita média')
     expect(estado.vendas).toHaveLength(0)
