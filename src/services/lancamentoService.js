@@ -17,7 +17,8 @@ export function valorParaApi(valor) {
 
 /**
  * Registra uma venda no dia exibido. O horário, a origem e o identificador são
- * do servidor: a tela envia só os campos do formulário.
+ * do servidor: a tela envia só os campos do formulário. O valor recebido vai só
+ * na venda em dinheiro, e o troco nunca é enviado, porque o servidor o calcula.
  */
 export function registrarVenda(diaId, dados) {
   const descricao = (dados.descricao ?? '').trim()
@@ -28,6 +29,9 @@ export function registrarVenda(diaId, dados) {
       valor: valorParaApi(dados.valor),
       canal: dados.canal,
       formaPagamento: dados.formaPagamento,
+      ...(dados.formaPagamento === 'DINHEIRO'
+        ? { valorRecebido: valorParaApi(dados.valorRecebido) }
+        : {}),
       ...(descricao ? { descricao } : {}),
     },
   })

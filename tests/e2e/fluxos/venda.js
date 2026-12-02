@@ -17,6 +17,7 @@ export function testesVenda() {
       valor: '1.032,50',
       canal: 'WhatsApp/Balcão',
       formaPagamento: 'Dinheiro',
+      valorRecebido: '1.050,00',
       descricao: '  Marmita grande  ',
     })
     await confirmarVenda(page)
@@ -31,6 +32,7 @@ export function testesVenda() {
         valor: '1032.50',
         canal: 'WHATSAPP_BALCAO',
         formaPagamento: 'DINHEIRO',
+        valorRecebido: '1050.00',
         descricao: 'Marmita grande',
       },
     ])

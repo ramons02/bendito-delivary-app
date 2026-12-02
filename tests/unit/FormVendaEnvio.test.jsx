@@ -37,6 +37,7 @@ describe('FormVenda, envio', () => {
       valor: '32,50',
       canal: 'IFOOD',
       formaPagamento: 'PIX',
+      valorRecebido: '',
       descricao: '',
     })
   })
