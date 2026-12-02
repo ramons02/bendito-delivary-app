@@ -18,6 +18,7 @@ vi.mock('../../src/services/diaService.js', () => ({
 }))
 
 vi.mock('../../src/services/lancamentoService.js', () => ({
+  listar: vi.fn(async (diaId) => ({ diaId, estado: 'EM_ANDAMENTO', itens: [] })),
   registrarVenda: vi.fn(),
   registrarSaida: vi.fn(),
 }))
@@ -249,7 +250,7 @@ describe('PainelResumo, troca do dia exibido', () => {
     await registrarUmaVenda(user)
 
     // Enquanto o resumo do dia novo não chega, nenhum valor do dia anterior.
-    expect(await screen.findByRole('status')).toHaveTextContent('Carregando os totais do dia.')
+    expect(await screen.findByText('Carregando os totais do dia.')).toHaveAttribute('role', 'status')
     expect(screen.queryByText('R$ 55,00')).not.toBeInTheDocument()
 
     await act(async () => {

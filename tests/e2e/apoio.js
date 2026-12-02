@@ -91,7 +91,8 @@ function recebimentoEmDinheiro(corpo) {
  * simulação segue o caminho de sucesso.
  *
  * `vendas` e `saidas` semeiam lançamentos já gravados, no formato que a
- * simulação guarda, para o resumo do dia partir deles.
+ * simulação guarda, para o resumo do dia e a listagem partirem deles.
+ * `responderListagem` simula recusas e atrasos da listagem das movimentações.
  */
 export async function prepararApi(
   page,
@@ -104,6 +105,7 @@ export async function prepararApi(
     responderSaida,
     responderEncerramento,
     responderResumo,
+    responderListagem,
   } = {}
 ) {
   const estado = {
@@ -116,6 +118,9 @@ export async function prepararApi(
     leiturasDoDia: 0,
     encerramentos: 0,
     pedidosResumo: [],
+    pedidosListagem: [],
+    // Relógio da simulação: cada lançamento registrado recebe o minuto seguinte.
+    registros: 0,
   }
 
   await page.route('**/api/v1/**', async (rota) => {
@@ -193,6 +198,17 @@ export async function prepararApi(
       return rota.fulfill(resumoSimulado(estado, diaId))
     }
 
+    const pedidoListagem = /^\/api\/v1\/dias\/([^/]+)\/lancamentos$/.exec(caminho)
+    if (metodo === 'GET' && pedidoListagem) {
+      const diaId = pedidoListagem[1]
+      estado.pedidosListagem.push(diaId)
+      if (responderListagem) {
+        const resposta = await responderListagem({ diaId, estado, rota })
+        if (resposta) return rota.fulfill(resposta)
+      }
+      return rota.fulfill(listagemSimulada(estado, diaId))
+    }
+
     const venda = /^\/api\/v1\/dias\/(\d+)\/lancamentos$/.exec(caminho)
     if (metodo === 'POST' && venda) {
       const diaId = Number(venda[1])
@@ -219,11 +235,14 @@ export async function prepararApi(
       if (recebimento.recusa) return rota.fulfill(recebimento.recusa)
 
       const id = 4800 + estado.vendas.length
+      const registradoEm = proximoRegistro(estado)
       estado.vendas.push({
         id,
         ...tentativa,
+        tipo: 'VENDA',
         valorRecebido: recebimento.valorRecebido,
         troco: recebimento.troco,
+        registradoEm,
       })
       estado.dia = {
         ...estado.dia,
@@ -238,12 +257,14 @@ export async function prepararApi(
             diaId,
             tipo: 'VENDA',
             origem: 'MANUAL',
-            registradoEm: '2026-12-02T12:00:00-03:00',
+            registradoEm,
             ...corpo,
             valorRecebido: recebimento.valorRecebido,
             troco: recebimento.troco,
             categoria: null,
             origemRecurso: null,
+            estornado: false,
+            estornadoEm: null,
           },
           201
         )
@@ -256,6 +277,55 @@ export async function prepararApi(
   })
 
   return estado
+}
+
+/** Data e hora do próximo registro: 12:00, 12:01, e assim por diante. */
+function proximoRegistro(estado) {
+  const minuto = String(estado.registros).padStart(2, '0')
+  estado.registros += 1
+  return `2026-12-02T12:${minuto}:00-03:00`
+}
+
+const REGISTRO_SEMEADO = '2026-12-02T11:00:00-03:00'
+
+/** Lançamento no formato completo da listagem da API. */
+function itemDaListagem(item, tipo) {
+  const venda = tipo === 'VENDA'
+  return {
+    id: item.id,
+    diaId: Number(item.diaId),
+    tipo,
+    valor: Number(item.valor).toFixed(2),
+    canal: venda ? item.canal ?? null : null,
+    formaPagamento: venda ? item.formaPagamento ?? null : null,
+    valorRecebido: venda ? item.valorRecebido ?? null : null,
+    troco: venda ? item.troco ?? null : null,
+    categoria: venda ? null : item.categoria ?? null,
+    origemRecurso: venda ? null : item.origemRecurso ?? null,
+    descricao: item.descricao ?? null,
+    origem: item.origem ?? 'MANUAL',
+    registradoEm: item.registradoEm ?? REGISTRO_SEMEADO,
+    estornado: Boolean(item.estornadoEm),
+    estornadoEm: item.estornadoEm ?? null,
+  }
+}
+
+/**
+ * Movimentações do dia como a API lista: todas, inclusive as estornadas, da
+ * mais recente para a mais antiga e, no mesmo instante, pelo identificador
+ * maior. Dia que não é o atual nem um encerrado responde 404.
+ */
+export function listagemSimulada(estado, diaIdTexto) {
+  const diaId = /^\d+$/.test(String(diaIdTexto)) ? Number(diaIdTexto) : NaN
+  const registro = [estado.dia, ...estado.encerrados].find((item) => Number(item.id) === diaId)
+  if (!registro) {
+    return json({ sucesso: false, mensagem: 'Dia não encontrado.' }, 404)
+  }
+  const itens = [
+    ...estado.vendas.filter((item) => Number(item.diaId) === diaId).map((item) => itemDaListagem(item, 'VENDA')),
+    ...estado.saidas.filter((item) => Number(item.diaId) === diaId).map((item) => itemDaListagem(item, 'SAIDA')),
+  ].sort((a, b) => b.registradoEm.localeCompare(a.registradoEm) || b.id - a.id)
+  return json({ diaId, estado: registro.estado, itens })
 }
 
 const subtrair = (a, b) => (Number(a) - Number(b)).toFixed(2)
@@ -355,7 +425,9 @@ function registrarSaidaSimulada(estado, tentativa) {
     origemRecurso,
     descricao: tentativa.descricao ?? null,
     origem: 'MANUAL',
-    registradoEm: '2026-12-02T12:05:00-03:00',
+    registradoEm: proximoRegistro(estado),
+    estornado: false,
+    estornadoEm: null,
   }
   estado.saidas.push(saida)
   estado.dia = {
@@ -413,11 +485,13 @@ export async function confirmarVenda(page) {
 }
 
 /**
- * Abre a tela do dia e espera o primeiro resumo responder, para que a troca do
- * dia no servidor feita depois pelo teste não alcance o pedido da abertura.
+ * Abre a tela do dia e espera o primeiro resumo e a primeira listagem
+ * responderem, para que a troca do dia no servidor feita depois pelo teste não
+ * alcance os pedidos da abertura.
  */
 export async function abrirTelaDoDia(page) {
   await page.goto('/')
   await expect(page.getByRole('form', { name: 'Registrar venda' })).toBeVisible()
   await expect(page.getByText('Carregando os totais do dia.')).toHaveCount(0)
+  await expect(page.getByText('Carregando as movimentações do dia.')).toHaveCount(0)
 }
