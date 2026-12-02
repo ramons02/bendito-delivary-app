@@ -5,9 +5,10 @@ import FormVenda from '../components/FormVenda.jsx'
 import ListaMovimentos from '../components/ListaMovimentos.jsx'
 import PainelResumo from '../components/PainelResumo.jsx'
 import ResumoDia from '../components/ResumoDia.jsx'
+import { MENSAGENS_ESTORNO, TEXTOS_MOVIMENTACOES } from '../constants/movimentacoes.js'
 import { MENSAGENS_DIA } from '../constants/venda.js'
 import { buscarDiaAtual, encerrarDia } from '../services/diaService.js'
-import { listar } from '../services/lancamentoService.js'
+import { estornar, listar } from '../services/lancamentoService.js'
 import { obterResumo } from '../services/resumoDiaService.js'
 
 export default function DiaPage() {
@@ -40,6 +41,8 @@ export default function DiaPage() {
   // Recarga do dia atual em andamento, compartilhada entre o painel e a
   // listagem: as duas falhas do mesmo dia fazem uma única leitura.
   const recargaEmCurso = useRef(null)
+  // Aviso do último estorno: recusa ou falha.
+  const [avisoEstorno, setAvisoEstorno] = useState('')
 
   const carregarDia = useCallback(async ({ silencioso = false } = {}) => {
     if (!silencioso) setCarregando(true)
@@ -191,8 +194,68 @@ export default function DiaPage() {
     }
   }
 
+  // Recusa de estorno por dia encerrado ou não encontrado: relê o dia atual uma
+  // única vez, a mesma leitura compartilhada pelo painel e pela listagem, e
+  // passa a exibi-lo. Se o dia não mudou, pede a listagem e o resumo de novo.
+  const trocarParaDiaAtual = async () => {
+    const anterior = diaExibido.current
+    let atual
+    try {
+      atual = await lerDiaAtualUmaVez()
+    } catch {
+      setFalhaLista('dia')
+      setTentandoLista(false)
+      return
+    }
+    if (atual.id === anterior) {
+      setDia(atual)
+      pedirListagem(atual.id, { permitirRecarga: false })
+      pedirResumo(atual.id, { permitirRecarga: false })
+    } else {
+      diaDeRecarga.current = atual.id
+      setDia(atual)
+    }
+  }
+
+  const estornarMovimentacao = async (item) => {
+    const diaId = diaExibido.current
+    setAvisoEstorno('')
+    try {
+      await estornar(diaId, item.id)
+    } catch (falha) {
+      const status = falha?.status
+      const texto = falha?.message
+      const diaDesatualizado =
+        (status === 422 &&
+          (texto === MENSAGENS_DIA.DIA_ENCERRADO || texto === MENSAGENS_DIA.DIA_JA_ENCERRADO)) ||
+        (status === 404 && texto === MENSAGENS_DIA.DIA_NAO_ENCONTRADO)
+      if (diaDesatualizado) {
+        setAvisoEstorno(texto)
+        await trocarParaDiaAtual()
+        return { fechar: true }
+      }
+      if (status === 404) {
+        setAvisoEstorno(MENSAGENS_ESTORNO.MOVIMENTACAO_NAO_ENCONTRADA)
+        pedirListagem(diaId)
+        return { fechar: true }
+      }
+      if (status === 422) {
+        setAvisoEstorno(texto || MENSAGENS_ESTORNO.JA_ESTORNADA)
+        pedirListagem(diaId)
+        pedirResumo(diaId)
+        return { fechar: true }
+      }
+      setAvisoEstorno(TEXTOS_MOVIMENTACOES.FALHA_ESTORNO)
+      return { fechar: false }
+    }
+    pedirListagem(diaId)
+    pedirResumo(diaId)
+    return { sucesso: true }
+  }
+
   const aoRegistrar = () => {
     setMensagem('')
+    setAvisoEstorno('')
     atualizarDiaEResumo()
   }
 
@@ -336,10 +399,13 @@ export default function DiaPage() {
         </section>
 
         <ListaMovimentos
+          key={dia.id}
           lista={lista}
           falhou={falhaLista !== null}
           tentando={tentandoLista}
           onTentarDeNovo={tentarListagemDeNovo}
+          onEstornar={estornarMovimentacao}
+          avisoEstorno={avisoEstorno}
         />
       </div>
 

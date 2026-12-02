@@ -240,6 +240,34 @@ export function testesPainelAtualizacao() {
     expect(estado.pedidosResumo.at(-1)).toBe('18')
   })
 
+  test('o estorno recalcula o painel sem recarregar a página', async ({ page }) => {
+    const estado = await prepararApi(page, lancamentosDoExemplo())
+    await abrirTelaDoDia(page)
+    await esperarValor(page, 'Dinheiro em gaveta', 'R$ 55,00')
+    await page.evaluate(() => {
+      window.marcaDaPagina = 'mesma'
+    })
+
+    // Estorno da venda de R$ 100,00 em dinheiro: sai da gaveta e das entradas.
+    const vendaEmDinheiro = page.locator('li[data-id="4800"]')
+    await vendaEmDinheiro.getByRole('button', { name: 'Estornar' }).click()
+    await vendaEmDinheiro.getByRole('button', { name: 'Confirmar estorno' }).click()
+    await esperarValor(page, 'Dinheiro em gaveta', '-R$ 45,00')
+    await esperarValor(page, 'Total de entradas', 'R$ 150,00')
+    await esperarValor(page, 'Resultado do dia', 'R$ 100,00')
+
+    // Estorno da saída de R$ 30,00 da gaveta: o dinheiro em gaveta volta a incluí-la.
+    const saidaDaGaveta = page.locator('li[data-id="9800"]')
+    await saidaDaGaveta.getByRole('button', { name: 'Estornar' }).click()
+    await saidaDaGaveta.getByRole('button', { name: 'Confirmar estorno' }).click()
+    await esperarValor(page, 'Dinheiro em gaveta', '-R$ 15,00')
+    await esperarValor(page, 'Despesas', 'R$ 20,00')
+    await esperarValor(page, 'Resultado do dia', 'R$ 130,00')
+
+    expect(await page.evaluate(() => window.marcaDaPagina)).toBe('mesma')
+    expect(estado.estornos).toHaveLength(2)
+  })
+
   test('falha ao atualizar mantém os últimos valores e tentar de novo busca outra vez', async ({
     page,
   }) => {

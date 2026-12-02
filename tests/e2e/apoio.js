@@ -92,7 +92,9 @@ function recebimentoEmDinheiro(corpo) {
  *
  * `vendas` e `saidas` semeiam lançamentos já gravados, no formato que a
  * simulação guarda, para o resumo do dia e a listagem partirem deles.
- * `responderListagem` simula recusas e atrasos da listagem das movimentações.
+ * `responderListagem` e `responderEstorno` simulam recusas e atrasos da
+ * listagem das movimentações e do estorno. `instanteDoEstorno` é a data e a
+ * hora que o servidor simulado grava no estorno.
  */
 export async function prepararApi(
   page,
@@ -106,6 +108,8 @@ export async function prepararApi(
     responderEncerramento,
     responderResumo,
     responderListagem,
+    responderEstorno,
+    instanteDoEstorno = '2026-12-02T12:41:17-03:00',
   } = {}
 ) {
   const estado = {
@@ -119,6 +123,8 @@ export async function prepararApi(
     encerramentos: 0,
     pedidosResumo: [],
     pedidosListagem: [],
+    estornos: [],
+    instanteDoEstorno,
     // Relógio da simulação: cada lançamento registrado recebe o minuto seguinte.
     registros: 0,
   }
@@ -207,6 +213,19 @@ export async function prepararApi(
         if (resposta) return rota.fulfill(resposta)
       }
       return rota.fulfill(listagemSimulada(estado, diaId))
+    }
+
+    const pedidoEstorno = /^\/api\/v1\/dias\/([^/]+)\/lancamentos\/([^/]+)\/estorno$/.exec(caminho)
+    if (metodo === 'POST' && pedidoEstorno) {
+      const [, diaId, lancamentoId] = pedidoEstorno
+      estado.estornos.push({ diaId, lancamentoId })
+      if (responderEstorno) {
+        const resposta = await responderEstorno({ diaId, lancamentoId, estado, rota })
+        // 'abortada' indica que o teste já derrubou o pedido, simulando a falha de rede.
+        if (resposta === 'abortada') return undefined
+        if (resposta) return rota.fulfill(resposta)
+      }
+      return rota.fulfill(estornoSimulado(estado, diaId, lancamentoId))
     }
 
     const venda = /^\/api\/v1\/dias\/(\d+)\/lancamentos$/.exec(caminho)
@@ -328,6 +347,41 @@ export function listagemSimulada(estado, diaIdTexto) {
   return json({ diaId, estado: registro.estado, itens })
 }
 
+/**
+ * Estorno como a API faz, na ordem do contrato: dia existente, dia em
+ * andamento, movimentação do dia e ainda não estornada. Grava só a data e a
+ * hora do estorno.
+ */
+export function estornoSimulado(estado, diaIdTexto, lancamentoIdTexto) {
+  const diaId = /^\d+$/.test(String(diaIdTexto)) ? Number(diaIdTexto) : NaN
+  const registro = [estado.dia, ...estado.encerrados].find((item) => Number(item.id) === diaId)
+  if (!registro) {
+    return json({ sucesso: false, mensagem: 'Dia não encontrado.' }, 404)
+  }
+  if (diaId !== Number(estado.dia.id) || estado.dia.estado !== 'EM_ANDAMENTO') {
+    return json(
+      {
+        sucesso: false,
+        mensagem:
+          'Este dia está encerrado e não aceita lançamentos. A tela foi atualizada para o dia em andamento.',
+      },
+      422
+    )
+  }
+  const lancamentoId = /^\d+$/.test(String(lancamentoIdTexto)) ? Number(lancamentoIdTexto) : NaN
+  const daVenda = estado.vendas.find((item) => item.id === lancamentoId && Number(item.diaId) === diaId)
+  const daSaida = estado.saidas.find((item) => item.id === lancamentoId && Number(item.diaId) === diaId)
+  const item = daVenda ?? daSaida
+  if (!item) {
+    return json({ sucesso: false, mensagem: 'Movimentação não encontrada.' }, 404)
+  }
+  if (item.estornadoEm) {
+    return json({ sucesso: false, mensagem: 'Esta movimentação já foi estornada.' }, 422)
+  }
+  item.estornadoEm = estado.instanteDoEstorno
+  return json(itemDaListagem(item, daVenda ? 'VENDA' : 'SAIDA'))
+}
+
 const subtrair = (a, b) => (Number(a) - Number(b)).toFixed(2)
 
 const FORMAS_DIGITAIS = ['PIX', 'CARTAO_CREDITO', 'CARTAO_DEBITO', 'VOUCHER_VR', 'PAGO_ONLINE_APP']
@@ -339,8 +393,8 @@ const somarCentavos = (lista) => lista.reduce((total, item) => total + centavos(
  * do Artigo VIII: o dinheiro em gaveta é o das vendas em dinheiro menos as
  * saídas da gaveta, sangria inclusive; os recebimentos digitais são separados
  * por forma; as despesas não incluem a sangria; o resultado é entradas menos
- * despesas. O valor recebido e o troco nunca entram em nenhum total. Dia que não
- * é o atual nem um encerrado responde 404, como a API.
+ * despesas. O valor recebido, o troco e os estornados nunca entram em nenhum
+ * total. Dia que não é o atual nem um encerrado responde 404, como a API.
  */
 export function resumoSimulado(estado, diaIdTexto) {
   const diaId = /^\d+$/.test(String(diaIdTexto)) ? Number(diaIdTexto) : NaN
@@ -348,8 +402,9 @@ export function resumoSimulado(estado, diaIdTexto) {
   if (!registro) {
     return json({ sucesso: false, mensagem: 'Dia não encontrado.' }, 404)
   }
-  const vendas = estado.vendas.filter((item) => Number(item.diaId) === diaId)
-  const saidas = estado.saidas.filter((item) => Number(item.diaId) === diaId)
+  // As movimentações estornadas não entram em nenhum total.
+  const vendas = estado.vendas.filter((item) => Number(item.diaId) === diaId && !item.estornadoEm)
+  const saidas = estado.saidas.filter((item) => Number(item.diaId) === diaId && !item.estornadoEm)
 
   const vendasEmDinheiro = somarCentavos(vendas.filter((item) => item.formaPagamento === 'DINHEIRO'))
   const saidasDaGaveta = somarCentavos(saidas.filter((item) => item.origemRecurso === 'GAVETA'))
