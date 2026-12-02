@@ -88,6 +88,10 @@ export function validarVenda({ valor, canal, formaPagamento, valorRecebido, desc
   return { erros, valor: analise.valor }
 }
 
+// Campos que o formulário mostra. Um 400 de outro campo, como `tipo`, vira aviso
+// geral, para a recusa nunca ficar escondida.
+const CAMPOS_DO_FORMULARIO = ['valor', 'canal', 'formaPagamento', 'valorRecebido', 'descricao']
+
 export default function FormVenda({ diaId, onRegistrar, onAtualizarDia, desabilitado = false }) {
   const [valor, setValor] = useState('')
   const [canal, setCanal] = useState('')
@@ -155,12 +159,12 @@ export default function FormVenda({ diaId, onRegistrar, onAtualizarDia, desabili
         await onAtualizarDia?.(erro)
       } else if (
         erro.status === 400 &&
-        erro.campo &&
+        CAMPOS_DO_FORMULARIO.includes(erro.campo) &&
         (erro.campo !== 'valorRecebido' || formaPagamento === FORMA_DINHEIRO)
       ) {
         setErros((atuais) => ({ ...atuais, [erro.campo]: erro.mensagemCampo }))
       } else {
-        setMensagem(erro.message)
+        setMensagem(erro.status === 400 && erro.campo ? erro.mensagemCampo : erro.message)
       }
     } finally {
       enviandoRef.current = false
