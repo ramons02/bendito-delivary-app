@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import Fechamento from '../components/Fechamento.jsx'
+import FormSaida from '../components/FormSaida.jsx'
 import FormVenda from '../components/FormVenda.jsx'
 import ResumoDia from '../components/ResumoDia.jsx'
 import { MENSAGENS_DIA } from '../constants/venda.js'
@@ -13,6 +14,7 @@ export default function DiaPage() {
   const [confirmando, setConfirmando] = useState(false)
   const [encerrando, setEncerrando] = useState(false)
   const [erroFechamento, setErroFechamento] = useState('')
+  const [tipoLancamento, setTipoLancamento] = useState('venda')
 
   const carregarDia = useCallback(async ({ silencioso = false } = {}) => {
     if (!silencioso) setCarregando(true)
@@ -111,15 +113,53 @@ export default function DiaPage() {
         }}
       />
 
-      <div className="cartao">
-        <h2 className="titulo-secao">Nova venda</h2>
-        <FormVenda
-          diaId={dia.id}
-          onRegistrar={aoRegistrar}
-          onAtualizarDia={aoAtualizarDia}
-          desabilitado={dia.estado === 'ENCERRADO'}
-        />
-      </div>
+      <section className="cartao lancar">
+        <div className="seletor" role="tablist" aria-label="Tipo de lançamento">
+          <button
+            type="button"
+            role="tab"
+            id="aba-venda"
+            aria-selected={tipoLancamento === 'venda'}
+            aria-controls="painel-lancamento"
+            className={`seletor-item ${tipoLancamento === 'venda' ? 'ativo venda' : ''}`}
+            onClick={() => setTipoLancamento('venda')}
+          >
+            Nova venda
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="aba-saida"
+            aria-selected={tipoLancamento === 'saida'}
+            aria-controls="painel-lancamento"
+            className={`seletor-item ${tipoLancamento === 'saida' ? 'ativo saida' : ''}`}
+            onClick={() => setTipoLancamento('saida')}
+          >
+            Nova saída
+          </button>
+        </div>
+        <div
+          id="painel-lancamento"
+          role="tabpanel"
+          aria-labelledby={tipoLancamento === 'venda' ? 'aba-venda' : 'aba-saida'}
+        >
+          {tipoLancamento === 'venda' ? (
+            <FormVenda
+              diaId={dia.id}
+              onRegistrar={aoRegistrar}
+              onAtualizarDia={aoAtualizarDia}
+              desabilitado={dia.estado === 'ENCERRADO'}
+            />
+          ) : (
+            <FormSaida
+              diaId={dia.id}
+              onRegistrar={aoRegistrar}
+              onAtualizarDia={aoAtualizarDia}
+              desabilitado={dia.estado === 'ENCERRADO'}
+            />
+          )}
+        </div>
+      </section>
 
       {confirmando && (
         <Fechamento

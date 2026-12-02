@@ -5,6 +5,7 @@ export default function Opcoes({
   onChange,
   erro,
   desabilitado = false,
+  travadas = [],
 }) {
   return (
     <div className={`campo ${erro ? 'com-erro' : ''}`}>
@@ -16,7 +17,7 @@ export default function Opcoes({
             type="button"
             role="radio"
             aria-checked={valor === opcao.codigo}
-            disabled={desabilitado}
+            disabled={desabilitado || travadas.includes(opcao.codigo)}
             className={`opcao ${valor === opcao.codigo ? 'marcada' : ''}`}
             onClick={() => onChange(opcao.codigo)}
           >
