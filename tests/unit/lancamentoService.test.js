@@ -62,6 +62,7 @@ describe('registrarVenda', () => {
       valor: '32,50',
       canal: 'WHATSAPP_BALCAO',
       formaPagamento: 'DINHEIRO',
+      valorRecebido: '50,00',
       descricao: '   ',
     })
 

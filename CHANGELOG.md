@@ -12,3 +12,5 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 * Recusa de lançamento em dia encerrado ou não encontrado: a tela mostra a mensagem, passa para o dia em andamento e mantém o que foi digitado.
 * Histórico mínimo dos dias encerrados, somente leitura, com início, encerramento, quantidade de lançamentos e valores.
 * Esteira do GitHub Actions com os testes unitários, a versão de produção e os testes de tela a cada pedido de merge.
+* Calculadora de troco na venda em dinheiro: campo de valor recebido, atalhos de valor exato e de notas de R$ 10, R$ 20, R$ 50, R$ 100 e R$ 200, e o troco em destaque enquanto o operador digita, ou quanto falta para cobrir a venda. O troco mostrado é só uma prévia em centavos exatos, e o que vale é o calculado pelo servidor.
+* O valor recebido é validado antes do envio, com as mesmas mensagens da API, vai para a API só na venda em dinheiro e é descartado ao trocar a forma de pagamento e depois de uma venda registrada. O troco nunca é enviado.

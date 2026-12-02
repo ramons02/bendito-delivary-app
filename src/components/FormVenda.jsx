@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import {
   CANAIS_VENDA,
+  FORMA_DINHEIRO,
   FORMAS_PAGAMENTO,
   MENSAGENS_DIA,
   MENSAGENS_VENDA,
@@ -8,6 +9,7 @@ import {
   VALOR_MAXIMO_VENDA,
 } from '../constants/venda.js'
 import { registrarVenda } from '../services/lancamentoService.js'
+import BlocoTroco from './BlocoTroco.jsx'
 import CampoValor from './CampoValor.jsx'
 import Opcoes from './Opcoes.jsx'
 
@@ -42,13 +44,42 @@ export function analisarValor(valor) {
   return { valor: numero, texto }
 }
 
-export function validarVenda({ valor, canal, formaPagamento, descricao }) {
+/**
+ * Confere o valor recebido da venda em dinheiro, na ordem do contrato: presença,
+ * formato, casas decimais, teto e menor que o valor da venda. A comparação com a
+ * venda só é feita quando o valor da venda é válido.
+ */
+export function analisarValorRecebido(valorRecebido, valorVenda) {
+  let texto = String(valorRecebido ?? '').trim()
+  if (!texto) return MENSAGENS_VENDA.VALOR_RECEBIDO_OBRIGATORIO
+  if (texto.includes(',')) {
+    texto = texto.replace(/\./g, '').replace(',', '.')
+  }
+  if (!/^-?\d+(\.\d*)?$/.test(texto)) return MENSAGENS_VENDA.VALOR_RECEBIDO_INVALIDO
+  const partes = texto.split('.')
+  if (partes[1] && partes[1].length > 2) return MENSAGENS_VENDA.VALOR_RECEBIDO_CASAS_DECIMAIS
+  const centavos = Math.round(Number(texto) * 100)
+  if (!Number.isFinite(centavos)) return MENSAGENS_VENDA.VALOR_RECEBIDO_INVALIDO
+  if (centavos > Math.round(VALOR_MAXIMO_VENDA * 100)) {
+    return MENSAGENS_VENDA.VALOR_RECEBIDO_ACIMA_DO_LIMITE
+  }
+  if (valorVenda !== undefined && centavos < Math.round(valorVenda * 100)) {
+    return MENSAGENS_VENDA.VALOR_RECEBIDO_MENOR
+  }
+  return null
+}
+
+export function validarVenda({ valor, canal, formaPagamento, valorRecebido, descricao }) {
   const erros = {}
   const analise = analisarValor(valor)
   if (analise.erro) erros.valor = analise.erro
   if (!canal) erros.canal = MENSAGENS_VENDA.CANAL_OBRIGATORIO
   if (!formaPagamento) {
     erros.formaPagamento = MENSAGENS_VENDA.FORMA_PAGAMENTO_OBRIGATORIA
+  }
+  if (formaPagamento === FORMA_DINHEIRO) {
+    const erroRecebido = analisarValorRecebido(valorRecebido, analise.valor)
+    if (erroRecebido) erros.valorRecebido = erroRecebido
   }
   const textoDescricao = (descricao ?? '').trim()
   if (textoDescricao.length > TAMANHO_MAXIMO_DESCRICAO) {
@@ -61,6 +92,7 @@ export default function FormVenda({ diaId, onRegistrar, onAtualizarDia, desabili
   const [valor, setValor] = useState('')
   const [canal, setCanal] = useState('')
   const [formaPagamento, setFormaPagamento] = useState('')
+  const [valorRecebido, setValorRecebido] = useState('')
   const [descricao, setDescricao] = useState('')
   const [erros, setErros] = useState({})
   const [mensagem, setMensagem] = useState('')
@@ -72,6 +104,7 @@ export default function FormVenda({ diaId, onRegistrar, onAtualizarDia, desabili
     setValor('')
     setCanal('')
     setFormaPagamento('')
+    setValorRecebido('')
     setDescricao('')
     setErros({})
   }
@@ -88,7 +121,13 @@ export default function FormVenda({ diaId, onRegistrar, onAtualizarDia, desabili
     evento.preventDefault()
     if (enviandoRef.current || desabilitado) return
 
-    const { erros: encontrados } = validarVenda({ valor, canal, formaPagamento, descricao })
+    const { erros: encontrados } = validarVenda({
+      valor,
+      canal,
+      formaPagamento,
+      valorRecebido,
+      descricao,
+    })
     setErros(encontrados)
     setMensagem('')
     if (Object.keys(encontrados).length > 0) return
@@ -96,7 +135,13 @@ export default function FormVenda({ diaId, onRegistrar, onAtualizarDia, desabili
     enviandoRef.current = true
     setEnviando(true)
     try {
-      const venda = await registrarVenda(diaId, { valor, canal, formaPagamento, descricao })
+      const venda = await registrarVenda(diaId, {
+        valor,
+        canal,
+        formaPagamento,
+        valorRecebido,
+        descricao,
+      })
       limpar()
       setMensagem('Venda registrada.')
       onRegistrar?.(venda)
@@ -108,7 +153,11 @@ export default function FormVenda({ diaId, onRegistrar, onAtualizarDia, desabili
       ) {
         setMensagem(erro.message)
         await onAtualizarDia?.(erro)
-      } else if (erro.status === 400 && erro.campo) {
+      } else if (
+        erro.status === 400 &&
+        erro.campo &&
+        (erro.campo !== 'valorRecebido' || formaPagamento === FORMA_DINHEIRO)
+      ) {
         setErros((atuais) => ({ ...atuais, [erro.campo]: erro.mensagemCampo }))
       } else {
         setMensagem(erro.message)
@@ -154,10 +203,28 @@ export default function FormVenda({ diaId, onRegistrar, onAtualizarDia, desabili
         onChange={(novo) => {
           setFormaPagamento(novo)
           limparErro('formaPagamento')
+          if (novo !== FORMA_DINHEIRO) {
+            setValorRecebido('')
+            limparErro('valorRecebido')
+          }
         }}
         erro={erros.formaPagamento}
         desabilitado={desabilitado}
       />
+
+      {formaPagamento === FORMA_DINHEIRO && (
+        <BlocoTroco
+          id="venda-recebido"
+          valorVenda={valor}
+          recebido={valorRecebido}
+          onRecebido={(novo) => {
+            setValorRecebido(novo)
+            limparErro('valorRecebido')
+          }}
+          erro={erros.valorRecebido}
+          desabilitado={desabilitado}
+        />
+      )}
 
       <div className={`campo ${erros.descricao ? 'com-erro' : ''}`}>
         <label htmlFor="venda-descricao">Pedido ou observação (opcional)</label>

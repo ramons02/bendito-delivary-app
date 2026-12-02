@@ -655,3 +655,58 @@ input {
     filter: none;
   }
 }
+
+/* Calculadora de troco */
+.troco {
+  background: var(--fundo-2);
+  border: 2px dashed var(--laranja);
+  border-radius: var(--raio);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.atalhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.atalho {
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid var(--contorno);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.atalho:hover:not(:disabled) {
+  border-color: var(--laranja);
+}
+
+.atalho:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.troco-resultado {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--creme-suave);
+  flex-wrap: wrap;
+}
+
+.troco-resultado strong {
+  font-size: 1.9rem;
+  color: var(--laranja-escuro);
+}
+
+.troco-resultado.insuficiente {
+  color: var(--vermelho);
+  font-weight: 700;
+}

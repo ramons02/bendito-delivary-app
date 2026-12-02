@@ -132,6 +132,7 @@ describe('DiaPage, encerramento', () => {
       valor: '32,50',
       canal: 'IFOOD',
       formaPagamento: 'PIX',
+      valorRecebido: '',
       descricao: '',
     })
   })

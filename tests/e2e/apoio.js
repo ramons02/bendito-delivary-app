@@ -32,6 +32,55 @@ function json(corpo, status = 200) {
 
 const somar = (a, b) => (Number(a) + Number(b)).toFixed(2)
 
+const centavos = (texto) => Math.round(Number(texto) * 100)
+const deCentavos = (valor) => (valor / 100).toFixed(2)
+
+function erroDeCampo(campo, mensagem) {
+  return json(
+    {
+      message: `[${campo}] ${mensagem}`,
+      severity: 'WARNING',
+      timestamp: '2026-12-02T12:00:00',
+      status: 400,
+    },
+    400
+  )
+}
+
+/**
+ * Valor recebido e troco como a API calcula: só na venda em dinheiro, com o troco
+ * igual ao recebido menos o valor. Devolve a recusa pronta quando o corpo não
+ * respeita a regra do valor recebido.
+ */
+function recebimentoEmDinheiro(corpo) {
+  const recebido = String(corpo.valorRecebido ?? '').trim()
+  if (corpo.formaPagamento !== 'DINHEIRO') {
+    if (recebido) {
+      return {
+        recusa: erroDeCampo(
+          'valorRecebido',
+          'O valor recebido só vale para pagamento em dinheiro.'
+        ),
+      }
+    }
+    return { valorRecebido: null, troco: null }
+  }
+  if (!recebido) {
+    return {
+      recusa: erroDeCampo('valorRecebido', 'Informe quanto o cliente entregou, em reais.'),
+    }
+  }
+  if (centavos(recebido) < centavos(corpo.valor)) {
+    return {
+      recusa: erroDeCampo('valorRecebido', 'O valor recebido é menor que o valor da venda.'),
+    }
+  }
+  return {
+    valorRecebido: deCentavos(centavos(recebido)),
+    troco: deCentavos(centavos(recebido) - centavos(corpo.valor)),
+  }
+}
+
 /**
  * Substitui a API por respostas controladas. A tela usa caminhos relativos, então
  * os testes de tela não precisam de banco nem do back-end ligado.
@@ -129,8 +178,16 @@ export async function prepararApi(
         if (resposta) return rota.fulfill(resposta)
       }
 
+      const recebimento = recebimentoEmDinheiro(corpo)
+      if (recebimento.recusa) return rota.fulfill(recebimento.recusa)
+
       const id = 4800 + estado.vendas.length
-      estado.vendas.push({ id, ...tentativa })
+      estado.vendas.push({
+        id,
+        ...tentativa,
+        valorRecebido: recebimento.valorRecebido,
+        troco: recebimento.troco,
+      })
       estado.dia = {
         ...estado.dia,
         totalLancamentos: Number(estado.dia.totalLancamentos) + 1,
@@ -146,6 +203,8 @@ export async function prepararApi(
             origem: 'MANUAL',
             registradoEm: '2026-12-02T12:00:00-03:00',
             ...corpo,
+            valorRecebido: recebimento.valorRecebido,
+            troco: recebimento.troco,
           },
           201
         )
@@ -160,11 +219,17 @@ export async function prepararApi(
   return estado
 }
 
-export async function preencherVenda(page, { valor = '32,50', canal = 'iFood', formaPagamento = 'PIX', descricao } = {}) {
+export async function preencherVenda(
+  page,
+  { valor = '32,50', canal = 'iFood', formaPagamento = 'PIX', valorRecebido, descricao } = {}
+) {
   if (valor) await page.getByLabel('Valor da venda').fill(valor)
   if (canal) await page.getByRole('radio', { name: canal, exact: true }).click()
   if (formaPagamento) {
     await page.getByRole('radio', { name: formaPagamento, exact: true }).click()
+  }
+  if (valorRecebido) {
+    await page.getByLabel('Valor recebido do cliente').fill(valorRecebido)
   }
   if (descricao) {
     await page.getByLabel('Pedido ou observação (opcional)').fill(descricao)

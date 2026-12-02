@@ -30,6 +30,28 @@ export const MENSAGENS_VENDA = {
   FORMA_PAGAMENTO_OBRIGATORIA: 'Escolha a forma de pagamento.',
   FORMA_PAGAMENTO_INVALIDA: 'Forma de pagamento inválida.',
   DESCRICAO_LONGA: 'A descrição deve ter no máximo 80 caracteres.',
+  VALOR_RECEBIDO_OBRIGATORIO: 'Informe quanto o cliente entregou, em reais.',
+  VALOR_RECEBIDO_SO_DINHEIRO: 'O valor recebido só vale para pagamento em dinheiro.',
+  VALOR_RECEBIDO_INVALIDO: 'Informe um valor recebido válido, em reais.',
+  VALOR_RECEBIDO_CASAS_DECIMAIS: 'Use no máximo duas casas decimais.',
+  VALOR_RECEBIDO_ACIMA_DO_LIMITE: 'O valor recebido deve ser de no máximo R$ 99.999,99.',
+  VALOR_RECEBIDO_MENOR: 'O valor recebido é menor que o valor da venda.',
+}
+
+/**
+ * Forma de pagamento que usa valor recebido e troco. Nas demais, os dois ficam
+ * de fora da venda.
+ */
+export const FORMA_DINHEIRO = 'DINHEIRO'
+
+/** Notas dos atalhos do valor recebido, em reais. */
+export const NOTAS_TROCO = [10, 20, 50, 100, 200]
+
+export const TEXTOS_TROCO = {
+  ORIENTACAO: 'Informe o valor da venda e o valor recebido para ver o troco.',
+  SEM_TROCO: 'Sem troco para devolver.',
+  TROCO_A_DEVOLVER: 'Troco a devolver',
+  VALOR_EXATO: 'Valor exato',
 }
 
 export const MENSAGENS_DIA = {
