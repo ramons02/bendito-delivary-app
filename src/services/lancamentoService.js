@@ -56,3 +56,32 @@ export function registrarSaida(diaId, dados) {
     },
   })
 }
+
+/**
+ * Movimentações do dia, da mais recente para a mais antiga, junto do estado do
+ * dia lido no mesmo instante. Devolve `{ diaId, estado, itens }`. A falha chega
+ * como ErroApi, com o status preservado para a tela decidir entre recarregar o
+ * dia (404) e avisar que a listagem não foi atualizada.
+ */
+export async function listar(diaId) {
+  const dados = await requisitar(
+    `/api/v1/dias/${encodeURIComponent(String(diaId))}/lancamentos`
+  )
+  return {
+    diaId: dados?.diaId ?? null,
+    estado: dados?.estado ?? null,
+    itens: Array.isArray(dados?.itens) ? dados.itens : [],
+  }
+}
+
+/**
+ * Estorna uma movimentação do dia exibido. Não envia corpo: o servidor grava a
+ * data e a hora do estorno e devolve o lançamento estornado. A falha chega como
+ * ErroApi, com o status e a mensagem preservados para a tela distinguir o dia
+ * encerrado, o dia ou a movimentação não encontrados e a já estornada.
+ */
+export function estornar(diaId, lancamentoId) {
+  const dia = encodeURIComponent(String(diaId))
+  const lancamento = encodeURIComponent(String(lancamentoId))
+  return requisitar(`/api/v1/dias/${dia}/lancamentos/${lancamento}/estorno`, { metodo: 'POST' })
+}

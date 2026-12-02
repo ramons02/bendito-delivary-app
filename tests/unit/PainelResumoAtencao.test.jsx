@@ -13,6 +13,7 @@ vi.mock('../../src/services/diaService.js', () => ({
 }))
 
 vi.mock('../../src/services/lancamentoService.js', () => ({
+  listar: vi.fn(async (diaId) => ({ diaId, estado: 'EM_ANDAMENTO', itens: [] })),
   registrarVenda: vi.fn(),
   registrarSaida: vi.fn(),
 }))

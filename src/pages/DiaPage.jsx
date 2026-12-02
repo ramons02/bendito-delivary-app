@@ -2,10 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Fechamento from '../components/Fechamento.jsx'
 import FormSaida from '../components/FormSaida.jsx'
 import FormVenda from '../components/FormVenda.jsx'
+import ListaMovimentos from '../components/ListaMovimentos.jsx'
 import PainelResumo from '../components/PainelResumo.jsx'
 import ResumoDia from '../components/ResumoDia.jsx'
+import { MENSAGENS_ESTORNO, TEXTOS_MOVIMENTACOES } from '../constants/movimentacoes.js'
 import { MENSAGENS_DIA } from '../constants/venda.js'
 import { buscarDiaAtual, encerrarDia } from '../services/diaService.js'
+import { estornar, listar } from '../services/lancamentoService.js'
 import { obterResumo } from '../services/resumoDiaService.js'
 
 export default function DiaPage() {
@@ -28,6 +31,18 @@ export default function DiaPage() {
   // Dia que passou a ser exibido por causa de um 404 do resumo: o pedido do
   // resumo dele não recarrega o dia de novo, para não entrar em laço.
   const diaDeRecarga = useRef(null)
+  // Movimentações do dia exibido: nula enquanto a primeira listagem não chegou.
+  const [lista, setLista] = useState(null)
+  // null quando a última listagem deu certo; 'lista' quando ela falhou; 'dia'
+  // quando falhou a recarga do dia atual depois de um 404 da listagem.
+  const [falhaLista, setFalhaLista] = useState(null)
+  const [tentandoLista, setTentandoLista] = useState(false)
+  const pedidoListagem = useRef(0)
+  // Recarga do dia atual em andamento, compartilhada entre o painel e a
+  // listagem: as duas falhas do mesmo dia fazem uma única leitura.
+  const recargaEmCurso = useRef(null)
+  // Aviso do último estorno: recusa ou falha.
+  const [avisoEstorno, setAvisoEstorno] = useState('')
 
   const carregarDia = useCallback(async ({ silencioso = false } = {}) => {
     if (!silencioso) setCarregando(true)
@@ -73,12 +88,21 @@ export default function DiaPage() {
     // então a primeira versão das duas funções vale para toda a vida da tela.
   }, [])
 
+  const lerDiaAtualUmaVez = useCallback(() => {
+    if (!recargaEmCurso.current) {
+      recargaEmCurso.current = buscarDiaAtual().finally(() => {
+        recargaEmCurso.current = null
+      })
+    }
+    return recargaEmCurso.current
+  }, [])
+
   const recarregarDiaDoResumo = useCallback(async () => {
     const numero = ++pedidoAtual.current
     setTentando(true)
     let atual
     try {
-      atual = await buscarDiaAtual()
+      atual = await lerDiaAtualUmaVez()
     } catch {
       if (numero !== pedidoAtual.current) return
       setFalhaResumo('dia')
@@ -93,10 +117,57 @@ export default function DiaPage() {
       diaDeRecarga.current = atual.id
       setDia(atual)
     }
-  }, [pedirResumo])
+  }, [pedirResumo, lerDiaAtualUmaVez])
+
+  const pedirListagem = useCallback(async (diaId, { permitirRecarga = true } = {}) => {
+    const numero = ++pedidoListagem.current
+    setTentandoLista(true)
+    try {
+      const dados = await listar(diaId)
+      if (numero !== pedidoListagem.current) return
+      setLista(dados)
+      setFalhaLista(null)
+      setTentandoLista(false)
+    } catch (falha) {
+      if (numero !== pedidoListagem.current) return
+      if (falha?.status === 404 && permitirRecarga) {
+        // O dia exibido não existe mais: as linhas dele são descartadas e o dia
+        // atual é relido, uma vez por falha, junto com o painel.
+        setLista(null)
+        await recarregarDiaDaListagem()
+        return
+      }
+      setFalhaLista('lista')
+      setTentandoLista(false)
+    }
+    // recarregarDiaDaListagem é declarada abaixo e só usa refs e setters
+    // estáveis, como no painel.
+  }, [])
+
+  const recarregarDiaDaListagem = useCallback(async () => {
+    const numero = ++pedidoListagem.current
+    setTentandoLista(true)
+    let atual
+    try {
+      atual = await lerDiaAtualUmaVez()
+    } catch {
+      if (numero !== pedidoListagem.current) return
+      setFalhaLista('dia')
+      setTentandoLista(false)
+      return
+    }
+    if (numero !== pedidoListagem.current) return
+    if (atual.id === diaExibido.current) {
+      setDia(atual)
+      pedirListagem(atual.id, { permitirRecarga: false })
+    } else {
+      diaDeRecarga.current = atual.id
+      setDia(atual)
+    }
+  }, [pedirListagem, lerDiaAtualUmaVez])
 
   // Cada troca do dia exibido volta ao carregamento, sem valores do dia anterior,
-  // e pede o resumo do dia novo. A montagem da tela, que acontece sempre que a
+  // e pede o resumo e a listagem do dia novo. A montagem da tela, que acontece sempre que a
   // aba do caixa volta a ser exibida, também passa por aqui.
   const diaId = dia?.id
   useEffect(() => {
@@ -106,19 +177,85 @@ export default function DiaPage() {
     diaDeRecarga.current = null
     setResumo(null)
     setFalhaResumo(null)
+    setLista(null)
+    setFalhaLista(null)
     pedirResumo(diaId, { permitirRecarga: !veioDeRecarga })
-  }, [diaId, pedirResumo])
+    pedirListagem(diaId, { permitirRecarga: !veioDeRecarga })
+  }, [diaId, pedirResumo, pedirListagem])
 
-  // Relê o dia e, se ele continua o mesmo, pede o resumo de novo. Se o dia
-  // mudou, a troca do dia exibido já pede o resumo do dia novo.
+  // Relê o dia e, se ele continua o mesmo, pede o resumo e a listagem de novo.
+  // Se o dia mudou, a troca do dia exibido já pede os dois do dia novo.
   const atualizarDiaEResumo = async () => {
     const anterior = diaExibido.current
     const atual = await carregarDia({ silencioso: true })
-    if (!atual || atual.id === anterior) pedirResumo(anterior)
+    if (!atual || atual.id === anterior) {
+      pedirResumo(anterior)
+      pedirListagem(anterior)
+    }
+  }
+
+  // Recusa de estorno por dia encerrado ou não encontrado: relê o dia atual uma
+  // única vez, a mesma leitura compartilhada pelo painel e pela listagem, e
+  // passa a exibi-lo. Se o dia não mudou, pede a listagem e o resumo de novo.
+  const trocarParaDiaAtual = async () => {
+    const anterior = diaExibido.current
+    let atual
+    try {
+      atual = await lerDiaAtualUmaVez()
+    } catch {
+      setFalhaLista('dia')
+      setTentandoLista(false)
+      return
+    }
+    if (atual.id === anterior) {
+      setDia(atual)
+      pedirListagem(atual.id, { permitirRecarga: false })
+      pedirResumo(atual.id, { permitirRecarga: false })
+    } else {
+      diaDeRecarga.current = atual.id
+      setDia(atual)
+    }
+  }
+
+  const estornarMovimentacao = async (item) => {
+    const diaId = diaExibido.current
+    setAvisoEstorno('')
+    try {
+      await estornar(diaId, item.id)
+    } catch (falha) {
+      const status = falha?.status
+      const texto = falha?.message
+      const diaDesatualizado =
+        (status === 422 &&
+          (texto === MENSAGENS_DIA.DIA_ENCERRADO || texto === MENSAGENS_DIA.DIA_JA_ENCERRADO)) ||
+        (status === 404 && texto === MENSAGENS_DIA.DIA_NAO_ENCONTRADO)
+      if (diaDesatualizado) {
+        setAvisoEstorno(texto)
+        await trocarParaDiaAtual()
+        return { fechar: true }
+      }
+      if (status === 404) {
+        setAvisoEstorno(MENSAGENS_ESTORNO.MOVIMENTACAO_NAO_ENCONTRADA)
+        pedirListagem(diaId)
+        return { fechar: true }
+      }
+      if (status === 422) {
+        setAvisoEstorno(texto || MENSAGENS_ESTORNO.JA_ESTORNADA)
+        pedirListagem(diaId)
+        pedirResumo(diaId)
+        return { fechar: true }
+      }
+      setAvisoEstorno(TEXTOS_MOVIMENTACOES.FALHA_ESTORNO)
+      return { fechar: false }
+    }
+    pedirListagem(diaId)
+    pedirResumo(diaId)
+    return { sucesso: true }
   }
 
   const aoRegistrar = () => {
     setMensagem('')
+    setAvisoEstorno('')
     atualizarDiaEResumo()
   }
 
@@ -130,6 +267,11 @@ export default function DiaPage() {
   const tentarResumoDeNovo = () => {
     if (falhaResumo === 'dia') recarregarDiaDoResumo()
     else pedirResumo(diaExibido.current)
+  }
+
+  const tentarListagemDeNovo = () => {
+    if (falhaLista === 'dia') recarregarDiaDaListagem()
+    else pedirListagem(diaExibido.current)
   }
 
   const confirmarFechamento = async () => {
@@ -207,53 +349,65 @@ export default function DiaPage() {
         />
       </ResumoDia>
 
-      <section className="cartao lancar">
-        <div className="seletor" role="tablist" aria-label="Tipo de lançamento">
-          <button
-            type="button"
-            role="tab"
-            id="aba-venda"
-            aria-selected={tipoLancamento === 'venda'}
-            aria-controls="painel-lancamento"
-            className={`seletor-item ${tipoLancamento === 'venda' ? 'ativo venda' : ''}`}
-            onClick={() => setTipoLancamento('venda')}
+      <div className="duas-colunas">
+        <section className="cartao lancar">
+          <div className="seletor" role="tablist" aria-label="Tipo de lançamento">
+            <button
+              type="button"
+              role="tab"
+              id="aba-venda"
+              aria-selected={tipoLancamento === 'venda'}
+              aria-controls="painel-lancamento"
+              className={`seletor-item ${tipoLancamento === 'venda' ? 'ativo venda' : ''}`}
+              onClick={() => setTipoLancamento('venda')}
+            >
+              Nova venda
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="aba-saida"
+              aria-selected={tipoLancamento === 'saida'}
+              aria-controls="painel-lancamento"
+              className={`seletor-item ${tipoLancamento === 'saida' ? 'ativo saida' : ''}`}
+              onClick={() => setTipoLancamento('saida')}
+            >
+              Nova saída
+            </button>
+          </div>
+          <div
+            id="painel-lancamento"
+            role="tabpanel"
+            aria-labelledby={tipoLancamento === 'venda' ? 'aba-venda' : 'aba-saida'}
           >
-            Nova venda
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="aba-saida"
-            aria-selected={tipoLancamento === 'saida'}
-            aria-controls="painel-lancamento"
-            className={`seletor-item ${tipoLancamento === 'saida' ? 'ativo saida' : ''}`}
-            onClick={() => setTipoLancamento('saida')}
-          >
-            Nova saída
-          </button>
-        </div>
-        <div
-          id="painel-lancamento"
-          role="tabpanel"
-          aria-labelledby={tipoLancamento === 'venda' ? 'aba-venda' : 'aba-saida'}
-        >
-          {tipoLancamento === 'venda' ? (
-            <FormVenda
-              diaId={dia.id}
-              onRegistrar={aoRegistrar}
-              onAtualizarDia={aoAtualizarDia}
-              desabilitado={dia.estado === 'ENCERRADO'}
-            />
-          ) : (
-            <FormSaida
-              diaId={dia.id}
-              onRegistrar={aoRegistrar}
-              onAtualizarDia={aoAtualizarDia}
-              desabilitado={dia.estado === 'ENCERRADO'}
-            />
-          )}
-        </div>
-      </section>
+            {tipoLancamento === 'venda' ? (
+              <FormVenda
+                diaId={dia.id}
+                onRegistrar={aoRegistrar}
+                onAtualizarDia={aoAtualizarDia}
+                desabilitado={dia.estado === 'ENCERRADO'}
+              />
+            ) : (
+              <FormSaida
+                diaId={dia.id}
+                onRegistrar={aoRegistrar}
+                onAtualizarDia={aoAtualizarDia}
+                desabilitado={dia.estado === 'ENCERRADO'}
+              />
+            )}
+          </div>
+        </section>
+
+        <ListaMovimentos
+          key={dia.id}
+          lista={lista}
+          falhou={falhaLista !== null}
+          tentando={tentandoLista}
+          onTentarDeNovo={tentarListagemDeNovo}
+          onEstornar={estornarMovimentacao}
+          avisoEstorno={avisoEstorno}
+        />
+      </div>
 
       {confirmando && (
         <Fechamento

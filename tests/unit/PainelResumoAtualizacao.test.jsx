@@ -6,9 +6,15 @@ import { MENSAGENS_DIA } from '../../src/constants/venda.js'
 import DiaPage from '../../src/pages/DiaPage.jsx'
 import { ErroApi } from '../../src/services/api.js'
 import { buscarDiaAtual, listarEncerrados } from '../../src/services/diaService.js'
-import { registrarSaida, registrarVenda } from '../../src/services/lancamentoService.js'
+import {
+  estornar,
+  listar,
+  registrarSaida,
+  registrarVenda,
+} from '../../src/services/lancamentoService.js'
 import { obterResumo } from '../../src/services/resumoDiaService.js'
 import { preencherSaida } from './apoioFormSaida.jsx'
+import { venda } from './apoioMovimentos.js'
 import { criarResumo, resumoDoExemplo, resumoZeradoPorDia } from './apoioResumo.js'
 
 vi.mock('../../src/services/diaService.js', () => ({
@@ -18,6 +24,8 @@ vi.mock('../../src/services/diaService.js', () => ({
 }))
 
 vi.mock('../../src/services/lancamentoService.js', () => ({
+  listar: vi.fn(async (diaId) => ({ diaId, estado: 'EM_ANDAMENTO', itens: [] })),
+  estornar: vi.fn(),
   registrarVenda: vi.fn(),
   registrarSaida: vi.fn(),
 }))
@@ -119,6 +127,28 @@ describe('PainelResumo, atualização depois dos lançamentos', () => {
 
     await esperarValor('Despesas', 'R$ 60,00')
     expect(obterResumo).toHaveBeenCalledTimes(2)
+  })
+
+  it('pede o resumo de novo depois de um estorno confirmado', async () => {
+    const user = userEvent.setup()
+    const original = venda({ id: 4822, valor: '40.00', formaPagamento: 'PIX', valorRecebido: null, troco: null })
+    listar.mockResolvedValueOnce({ diaId: 17, estado: 'EM_ANDAMENTO', itens: [original] })
+    obterResumo.mockResolvedValueOnce(criarResumo({ totalEntradas: '40.00', resultado: '40.00' }))
+    estornar.mockResolvedValueOnce({ ...original, estornado: true, estornadoEm: '2026-12-02T12:41:17-03:00' })
+    await abrirTela()
+    await esperarValor('Total de entradas', 'R$ 40,00')
+
+    listar.mockResolvedValueOnce({
+      diaId: 17,
+      estado: 'EM_ANDAMENTO',
+      itens: [{ ...original, estornado: true, estornadoEm: '2026-12-02T12:41:17-03:00' }],
+    })
+    await user.click(await screen.findByRole('button', { name: 'Estornar' }))
+    await user.click(screen.getByRole('button', { name: 'Confirmar estorno' }))
+
+    await esperarValor('Total de entradas', 'R$ 0,00')
+    expect(obterResumo).toHaveBeenCalledTimes(2)
+    expect(obterResumo).toHaveBeenLastCalledWith(17)
   })
 
   it('trocar entre venda e saída dentro da tela não pede o resumo', async () => {
@@ -249,7 +279,7 @@ describe('PainelResumo, troca do dia exibido', () => {
     await registrarUmaVenda(user)
 
     // Enquanto o resumo do dia novo não chega, nenhum valor do dia anterior.
-    expect(await screen.findByRole('status')).toHaveTextContent('Carregando os totais do dia.')
+    expect(await screen.findByText('Carregando os totais do dia.')).toHaveAttribute('role', 'status')
     expect(screen.queryByText('R$ 55,00')).not.toBeInTheDocument()
 
     await act(async () => {
