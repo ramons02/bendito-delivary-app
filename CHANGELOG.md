@@ -5,6 +5,9 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 ## Não lançado
 
 ### Adicionado
+* Registro de saída de caixa, na aba Nova saída da tela do dia, ao lado da Nova venda: valor, categoria (Pagamento de Motoboy, Compra de Insumos, Compra Emergencial, Outras Despesas ou Sangria), origem do recurso (Dinheiro da gaveta ou Conta/PIX) e descrição opcional, com as mesmas mensagens da API, validação de todos os campos antes do envio, limpeza do formulário depois do sucesso e proteção contra o toque duplo.
+* Na sangria, a origem fica fixa em Dinheiro da gaveta, Conta/PIX fica indisponível e a tela avisa que a sangria sempre sai do dinheiro da gaveta.
+* Recusas da saída: mensagem junto do campo indicado, aviso geral para campo que o formulário não tem, recarga do dia em andamento quando o dia foi encerrado ou não existe, e aviso de falha mantendo o que foi digitado.
 * Esqueleto do front-end em React com Vite, com Vitest para os testes unitários e Playwright para os testes de tela, em computador e em largura de celular.
 * Tela do dia em andamento, sem abertura de caixa: abre direto no dia, mostra a data e a hora reais de início, os totais do dia e o aviso quando o dia começou em data anterior, sem bloquear o registro.
 * Registro de venda com valor, canal, forma de pagamento e descrição opcional, com validação de todos os campos antes do envio, as mesmas mensagens da API, limpeza do formulário depois do sucesso e proteção contra o toque duplo.

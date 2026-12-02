@@ -36,3 +36,23 @@ export function registrarVenda(diaId, dados) {
     },
   })
 }
+
+/**
+ * Registra uma saída no dia exibido. A tela envia o código da categoria e o da
+ * origem do recurso, e o servidor define o horário, a origem do lançamento e o
+ * identificador. Na sangria a origem é sempre a gaveta.
+ */
+export function registrarSaida(diaId, dados) {
+  const descricao = (dados.descricao ?? '').trim()
+  const origemRecurso = dados.categoria === 'SANGRIA' ? 'GAVETA' : dados.origemRecurso
+  return requisitar(`/api/v1/dias/${diaId}/lancamentos`, {
+    metodo: 'POST',
+    corpo: {
+      tipo: 'SAIDA',
+      valor: valorParaApi(dados.valor),
+      categoria: dados.categoria,
+      ...(origemRecurso ? { origemRecurso } : {}),
+      ...(descricao ? { descricao } : {}),
+    },
+  })
+}

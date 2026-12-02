@@ -73,6 +73,24 @@ describe('FormVenda, validação', () => {
     }
   })
 
+  it('mostra como aviso geral o 400 de um campo que o formulário não tem', async () => {
+    const user = userEvent.setup()
+    registrarVenda.mockRejectedValue(
+      new ErroApi(400, {
+        message: '[tipo] Informe o tipo do lançamento.',
+        severity: 'WARNING',
+        status: 400,
+      })
+    )
+    render(<FormVenda diaId={17} />)
+
+    await preencher(user)
+    await user.click(screen.getByRole('button', { name: 'Registrar venda' }))
+
+    expect(await screen.findByText('Informe o tipo do lançamento.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Valor da venda')).toHaveValue('32,50')
+  })
+
   it('mantém o que foi digitado quando o servidor recusa um campo', async () => {
     const user = userEvent.setup()
     registrarVenda.mockRejectedValue(

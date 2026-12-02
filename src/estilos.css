@@ -213,6 +213,42 @@ input {
   color: #fff;
 }
 
+.botao-secundario {
+  background: linear-gradient(180deg, #ffd776, #f2b232);
+  color: #1a0e05;
+}
+
+.seletor {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--fundo);
+  padding: 6px;
+  border-radius: 999px;
+  margin-bottom: 16px;
+}
+
+.seletor-item {
+  min-height: 48px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-weight: 800;
+  font-size: 1rem;
+  cursor: pointer;
+  color: var(--creme-suave);
+}
+
+.seletor-item.ativo.venda {
+  background: var(--laranja);
+  color: #1a0e05;
+}
+
+.seletor-item.ativo.saida {
+  background: #ffc24b;
+  color: #1a0e05;
+}
+
 .botao-contorno {
   background: transparent;
   border-color: var(--laranja);

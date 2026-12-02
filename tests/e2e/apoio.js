@@ -91,12 +91,14 @@ function recebimentoEmDinheiro(corpo) {
  */
 export async function prepararApi(
   page,
-  { dia = criarDia(), encerrados = [], responderVenda, responderEncerramento } = {}
+  { dia = criarDia(), encerrados = [], responderVenda, responderSaida, responderEncerramento } = {}
 ) {
   const estado = {
     dia,
     encerrados,
     tentativas: [],
+    tentativasSaida: [],
+    saidas: [],
     vendas: [],
     leiturasDoDia: 0,
     encerramentos: 0,
@@ -171,6 +173,16 @@ export async function prepararApi(
       const diaId = Number(venda[1])
       const corpo = requisicao.postDataJSON() ?? {}
       const tentativa = { diaId, ...corpo }
+
+      if (corpo.tipo === 'SAIDA') {
+        estado.tentativasSaida.push(tentativa)
+        if (responderSaida) {
+          const resposta = await responderSaida({ tentativa, estado, rota })
+          if (resposta) return rota.fulfill(resposta)
+        }
+        return rota.fulfill(registrarSaidaSimulada(estado, tentativa))
+      }
+
       estado.tentativas.push(tentativa)
 
       if (responderVenda) {
@@ -205,6 +217,8 @@ export async function prepararApi(
             ...corpo,
             valorRecebido: recebimento.valorRecebido,
             troco: recebimento.troco,
+            categoria: null,
+            origemRecurso: null,
           },
           201
         )
@@ -217,6 +231,83 @@ export async function prepararApi(
   })
 
   return estado
+}
+
+const subtrair = (a, b) => (Number(a) - Number(b)).toFixed(2)
+
+function recusaDeCampo(campo, mensagem) {
+  return json(
+    { message: `[${campo}] ${mensagem}`, severity: 'WARNING', timestamp: '2026-12-02T12:00:00', status: 400 },
+    400
+  )
+}
+
+/**
+ * Saída simulada com as regras do contrato: categoria obrigatória, origem
+ * obrigatória fora da sangria, sangria sempre da gaveta. A sangria não é despesa
+ * e não entra no resultado, conforme o Artigo VIII.
+ */
+function registrarSaidaSimulada(estado, tentativa) {
+  const { diaId, categoria } = tentativa
+  const origemInformada = (tentativa.origemRecurso ?? '').trim()
+  if (!categoria) return recusaDeCampo('categoria', 'Escolha a categoria da saída.')
+  const sangria = categoria === 'SANGRIA'
+  if (sangria && origemInformada && origemInformada !== 'GAVETA') {
+    return recusaDeCampo('origemRecurso', 'A sangria sempre sai do dinheiro da gaveta.')
+  }
+  if (!sangria && !origemInformada) {
+    return recusaDeCampo('origemRecurso', 'Escolha de onde saiu o dinheiro.')
+  }
+  const origemRecurso = sangria ? 'GAVETA' : origemInformada
+
+  const id = 9800 + estado.saidas.length
+  const saida = {
+    id,
+    diaId,
+    tipo: 'SAIDA',
+    valor: Number(tentativa.valor).toFixed(2),
+    canal: null,
+    formaPagamento: null,
+    valorRecebido: null,
+    troco: null,
+    categoria,
+    origemRecurso,
+    descricao: tentativa.descricao ?? null,
+    origem: 'MANUAL',
+    registradoEm: '2026-12-02T12:05:00-03:00',
+  }
+  estado.saidas.push(saida)
+  estado.dia = {
+    ...estado.dia,
+    totalLancamentos: Number(estado.dia.totalLancamentos) + 1,
+    totalDespesas: sangria
+      ? estado.dia.totalDespesas
+      : somar(estado.dia.totalDespesas, tentativa.valor),
+    totalSangrias: sangria
+      ? somar(estado.dia.totalSangrias, tentativa.valor)
+      : estado.dia.totalSangrias,
+    resultado: sangria ? estado.dia.resultado : subtrair(estado.dia.resultado, tentativa.valor),
+  }
+  return json(saida, 201)
+}
+
+export async function abrirNovaSaida(page) {
+  await page.getByRole('tab', { name: 'Nova saída' }).click()
+  await expect(page.getByRole('form', { name: 'Registrar saída' })).toBeVisible()
+}
+
+export async function preencherSaida(
+  page,
+  { valor = '60,00', categoria = 'Pagamento de Motoboy', origem = 'Conta/PIX', descricao } = {}
+) {
+  if (valor) await page.getByLabel('Valor da saída').fill(valor)
+  if (categoria) await page.getByRole('radio', { name: categoria, exact: true }).click()
+  if (origem) await page.getByRole('radio', { name: origem, exact: true }).click()
+  if (descricao) await page.getByLabel('Descrição (opcional)').fill(descricao)
+}
+
+export async function confirmarSaida(page) {
+  await page.getByRole('button', { name: 'Registrar saída' }).click()
 }
 
 export async function preencherVenda(
