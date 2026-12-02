@@ -85,23 +85,37 @@ function recebimentoEmDinheiro(corpo) {
  * Substitui a API por respostas controladas. A tela usa caminhos relativos, então
  * os testes de tela não precisam de banco nem do back-end ligado.
  *
- * `responderVenda` e `responderEncerramento` permitem simular recusas: recebem a
- * tentativa e o estado, e devolvem a resposta pronta quando querem interceptar.
- * Sem resposta devolvida, a simulação segue o caminho de sucesso.
+ * `responderVenda`, `responderSaida`, `responderEncerramento` e `responderResumo`
+ * permitem simular recusas e atrasos: recebem a tentativa e o estado, e devolvem
+ * a resposta pronta quando querem interceptar. Sem resposta devolvida, a
+ * simulação segue o caminho de sucesso.
+ *
+ * `vendas` e `saidas` semeiam lançamentos já gravados, no formato que a
+ * simulação guarda, para o resumo do dia partir deles.
  */
 export async function prepararApi(
   page,
-  { dia = criarDia(), encerrados = [], responderVenda, responderSaida, responderEncerramento } = {}
+  {
+    dia = criarDia(),
+    encerrados = [],
+    vendas = [],
+    saidas = [],
+    responderVenda,
+    responderSaida,
+    responderEncerramento,
+    responderResumo,
+  } = {}
 ) {
   const estado = {
     dia,
     encerrados,
     tentativas: [],
     tentativasSaida: [],
-    saidas: [],
-    vendas: [],
+    saidas: [...saidas],
+    vendas: [...vendas],
     leiturasDoDia: 0,
     encerramentos: 0,
+    pedidosResumo: [],
   }
 
   await page.route('**/api/v1/**', async (rota) => {
@@ -166,6 +180,17 @@ export async function prepararApi(
       estado.dia = novo
       estado.encerrados = [encerrado, ...estado.encerrados]
       return rota.fulfill(json({ diaEncerrado: encerrado, diaEmAndamento: novo }))
+    }
+
+    const pedidoResumo = /^\/api\/v1\/dias\/([^/]+)\/resumo$/.exec(caminho)
+    if (metodo === 'GET' && pedidoResumo) {
+      const diaId = pedidoResumo[1]
+      estado.pedidosResumo.push(diaId)
+      if (responderResumo) {
+        const resposta = await responderResumo({ diaId, estado, rota })
+        if (resposta) return rota.fulfill(resposta)
+      }
+      return rota.fulfill(resumoSimulado(estado, diaId))
     }
 
     const venda = /^\/api\/v1\/dias\/(\d+)\/lancamentos$/.exec(caminho)
@@ -234,6 +259,62 @@ export async function prepararApi(
 }
 
 const subtrair = (a, b) => (Number(a) - Number(b)).toFixed(2)
+
+const FORMAS_DIGITAIS = ['PIX', 'CARTAO_CREDITO', 'CARTAO_DEBITO', 'VOUCHER_VR', 'PAGO_ONLINE_APP']
+
+const somarCentavos = (lista) => lista.reduce((total, item) => total + centavos(item.valor), 0)
+
+/**
+ * Resumo do dia calculado dos lançamentos gravados na simulação, com as regras
+ * do Artigo VIII: o dinheiro em gaveta é o das vendas em dinheiro menos as
+ * saídas da gaveta, sangria inclusive; os recebimentos digitais são separados
+ * por forma; as despesas não incluem a sangria; o resultado é entradas menos
+ * despesas. O valor recebido e o troco nunca entram em nenhum total. Dia que não
+ * é o atual nem um encerrado responde 404, como a API.
+ */
+export function resumoSimulado(estado, diaIdTexto) {
+  const diaId = /^\d+$/.test(String(diaIdTexto)) ? Number(diaIdTexto) : NaN
+  const registro = [estado.dia, ...estado.encerrados].find((item) => Number(item.id) === diaId)
+  if (!registro) {
+    return json({ sucesso: false, mensagem: 'Dia não encontrado.' }, 404)
+  }
+  const vendas = estado.vendas.filter((item) => Number(item.diaId) === diaId)
+  const saidas = estado.saidas.filter((item) => Number(item.diaId) === diaId)
+
+  const vendasEmDinheiro = somarCentavos(vendas.filter((item) => item.formaPagamento === 'DINHEIRO'))
+  const saidasDaGaveta = somarCentavos(saidas.filter((item) => item.origemRecurso === 'GAVETA'))
+  const porFormaPagamento = FORMAS_DIGITAIS.map((forma) => ({
+    formaPagamento: forma,
+    total: somarCentavos(vendas.filter((item) => item.formaPagamento === forma)),
+  }))
+  const recebimentosDigitais = porFormaPagamento.reduce((total, item) => total + item.total, 0)
+  const totalEntradas = vendasEmDinheiro + recebimentosDigitais
+  const despesas = somarCentavos(saidas.filter((item) => item.categoria !== 'SANGRIA'))
+  const sangrias = somarCentavos(saidas.filter((item) => item.categoria === 'SANGRIA'))
+  const dinheiroEmGaveta = vendasEmDinheiro - saidasDaGaveta
+  const resultado = totalEntradas - despesas
+
+  return json({
+    diaId,
+    estado: registro.estado,
+    dataInicio: registro.dataInicio,
+    horaInicio: registro.horaInicio,
+    vendasEmDinheiro: deCentavos(vendasEmDinheiro),
+    saidasDaGaveta: deCentavos(saidasDaGaveta),
+    dinheiroEmGaveta: deCentavos(dinheiroEmGaveta),
+    recebimentosDigitais: deCentavos(recebimentosDigitais),
+    porFormaPagamento: porFormaPagamento.map((item) => ({
+      formaPagamento: item.formaPagamento,
+      total: deCentavos(item.total),
+    })),
+    totalEntradas: deCentavos(totalEntradas),
+    despesas: deCentavos(despesas),
+    sangrias: deCentavos(sangrias),
+    resultado: deCentavos(resultado),
+    dinheiroEmGavetaNegativo: dinheiroEmGaveta < 0,
+    resultadoNegativo: resultado < 0,
+  })
+}
 
 function recusaDeCampo(campo, mensagem) {
   return json(
@@ -331,7 +412,12 @@ export async function confirmarVenda(page) {
   await page.getByRole('button', { name: 'Registrar venda' }).click()
 }
 
+/**
+ * Abre a tela do dia e espera o primeiro resumo responder, para que a troca do
+ * dia no servidor feita depois pelo teste não alcance o pedido da abertura.
+ */
 export async function abrirTelaDoDia(page) {
   await page.goto('/')
   await expect(page.getByRole('form', { name: 'Registrar venda' })).toBeVisible()
+  await expect(page.getByText('Carregando os totais do dia.')).toHaveCount(0)
 }

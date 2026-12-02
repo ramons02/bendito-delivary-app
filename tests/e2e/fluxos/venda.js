@@ -102,7 +102,7 @@ export function testesVendaValidacao() {
     await confirmarVenda(page)
 
     await expect(page.getByText(MENSAGEM_DIA_ENCERRADO)).toBeVisible()
-    await expect(page.getByText('Dia em andamento desde 02/12/2026 às 23:48')).toBeVisible()
+    await expect(page.getByText('Dia em andamento desde 02/12/2026 23:48')).toBeVisible()
     await expect(page.getByLabel('Valor da venda')).toHaveValue('19,90')
     expect(estado.vendas).toHaveLength(0)
 
