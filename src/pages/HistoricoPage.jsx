@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import FiltroPeriodo from '../components/FiltroPeriodo.jsx'
 import TabelaHistorico from '../components/TabelaHistorico.jsx'
 import TotaisPeriodo from '../components/TotaisPeriodo.jsx'
 import { TEXTOS_HISTORICO } from '../constants/historico.js'
@@ -12,10 +13,12 @@ const FILTRO_VAZIO = { dataInicial: '', dataFinal: '' }
  * recebe um número crescente e só a resposta do mais recente é aplicada.
  * Enquanto o pedido está em andamento, a tela mostra o carregamento no lugar
  * dos totais e da lista, sem zeros nem valores de outro período. Na falha,
- * avisa sem mover o foco e oferece repetir o último pedido.
+ * avisa sem mover o foco e oferece repetir o último pedido, com o mesmo
+ * filtro. O filtro vive só nesta página: ao trocar de aba ele é descartado e,
+ * ao voltar, a lista é pedida de novo sem filtro.
  */
 export default function HistoricoPage() {
-  const [filtro] = useState(FILTRO_VAZIO)
+  const [filtro, setFiltro] = useState(FILTRO_VAZIO)
   const [tentativa, setTentativa] = useState(0)
   const [dados, setDados] = useState(null)
   const [carregando, setCarregando] = useState(true)
@@ -58,6 +61,12 @@ export default function HistoricoPage() {
 
   return (
     <section className="historico" aria-label={TEXTOS_HISTORICO.REGIAO}>
+      <FiltroPeriodo
+        dataInicial={filtro.dataInicial}
+        dataFinal={filtro.dataFinal}
+        onMudar={setFiltro}
+      />
+
       {falhou && (
         <div className="historico-falha">
           <p className="aviso-erro" role="alert">
