@@ -3,42 +3,17 @@ import {
   CATEGORIA_SANGRIA,
   CATEGORIAS_SAIDA,
   FALHA_REGISTRO_SAIDA,
-  MENSAGENS_SAIDA,
   ORIGEM_GAVETA,
   ORIGENS_RECURSO,
   TEXTO_SANGRIA,
 } from '../constants/saida.js'
-import { MENSAGENS_DIA, MENSAGENS_VENDA, TAMANHO_MAXIMO_DESCRICAO } from '../constants/venda.js'
+import { MENSAGENS_DIA, TAMANHO_MAXIMO_DESCRICAO } from '../constants/venda.js'
 import { registrarSaida } from '../services/lancamentoService.js'
+import { validarSaida } from '../utils/validacaoSaida.js'
 import CampoValor from './CampoValor.jsx'
-import { analisarValor } from './FormVenda.jsx'
 import Opcoes from './Opcoes.jsx'
 
 const CAMPOS_DO_FORMULARIO = ['valor', 'categoria', 'origemRecurso', 'descricao']
-
-/**
- * Confere os campos da saída antes do envio e devolve a mensagem de cada campo
- * com problema, para a tela mostrar todos de uma vez. O valor segue a regra da
- * venda, com a mensagem própria do teto da saída.
- */
-export function validarSaida({ valor, categoria, origemRecurso, descricao }) {
-  const erros = {}
-  const analise = analisarValor(valor)
-  if (analise.erro) {
-    erros.valor =
-      analise.erro === MENSAGENS_VENDA.VALOR_ACIMA_DO_LIMITE
-        ? MENSAGENS_SAIDA.VALOR_ACIMA_DO_LIMITE
-        : analise.erro
-  }
-  if (!categoria) erros.categoria = MENSAGENS_SAIDA.CATEGORIA_OBRIGATORIA
-  if (categoria !== CATEGORIA_SANGRIA && !origemRecurso) {
-    erros.origemRecurso = MENSAGENS_SAIDA.ORIGEM_OBRIGATORIA
-  }
-  if ((descricao ?? '').trim().length > TAMANHO_MAXIMO_DESCRICAO) {
-    erros.descricao = MENSAGENS_SAIDA.DESCRICAO_LONGA
-  }
-  return erros
-}
 
 export default function FormSaida({ diaId, onRegistrar, onAtualizarDia, desabilitado = false }) {
   const [valor, setValor] = useState('')

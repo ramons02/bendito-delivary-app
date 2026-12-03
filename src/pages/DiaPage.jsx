@@ -49,6 +49,10 @@ export default function DiaPage() {
   const recargaEmCurso = useRef(null)
   // Aviso do último estorno: recusa ou falha.
   const [avisoEstorno, setAvisoEstorno] = useState('')
+  // Recargas do dia chamadas de dentro dos pedidos de resumo e de listagem. Elas
+  // dependem desses pedidos, então o ciclo é quebrado por referência.
+  const recarregarResumoRef = useRef(null)
+  const recarregarListagemRef = useRef(null)
 
   const carregarDia = useCallback(async ({ silencioso = false } = {}) => {
     if (!silencioso) setCarregando(true)
@@ -84,14 +88,12 @@ export default function DiaPage() {
         // O dia exibido não existe mais: os valores dele são descartados e o
         // dia atual é relido, uma vez por falha.
         setResumo(null)
-        await recarregarDiaDoResumo()
+        await recarregarResumoRef.current()
         return
       }
       setFalhaResumo('resumo')
       setTentando(false)
     }
-    // recarregarDiaDoResumo é declarada abaixo e só usa refs e setters estáveis,
-    // então a primeira versão das duas funções vale para toda a vida da tela.
   }, [])
 
   const lerDiaAtualUmaVez = useCallback(() => {
@@ -124,6 +126,7 @@ export default function DiaPage() {
       setDia(atual)
     }
   }, [pedirResumo, lerDiaAtualUmaVez])
+  recarregarResumoRef.current = recarregarDiaDoResumo
 
   const pedirListagem = useCallback(async (diaId, { permitirRecarga = true } = {}) => {
     const numero = ++pedidoListagem.current
@@ -140,14 +143,12 @@ export default function DiaPage() {
         // O dia exibido não existe mais: as linhas dele são descartadas e o dia
         // atual é relido, uma vez por falha, junto com o painel.
         setLista(null)
-        await recarregarDiaDaListagem()
+        await recarregarListagemRef.current()
         return
       }
       setFalhaLista('lista')
       setTentandoLista(false)
     }
-    // recarregarDiaDaListagem é declarada abaixo e só usa refs e setters
-    // estáveis, como no painel.
   }, [])
 
   const recarregarDiaDaListagem = useCallback(async () => {
@@ -171,6 +172,7 @@ export default function DiaPage() {
       setDia(atual)
     }
   }, [pedirListagem, lerDiaAtualUmaVez])
+  recarregarListagemRef.current = recarregarDiaDaListagem
 
   // Cada troca do dia exibido volta ao carregamento, sem valores do dia anterior,
   // e pede o resumo e a listagem do dia novo. A montagem da tela, que acontece sempre que a
