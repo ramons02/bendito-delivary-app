@@ -1,12 +1,16 @@
 import { useId } from 'react'
 import { TEXTOS_HISTORICO } from '../constants/historico.js'
+import { esteMes, ultimos7Dias } from '../utils/periodo.js'
 
 /**
  * Filtro do histórico pela data de início do dia. Os campos de data só mudam
  * com a data completa, em `AAAA-MM-DD`, e cada mudança avisa a página com as
  * duas datas. `Limpar filtro` aparece só quando alguma data está preenchida.
+ * Os atalhos partem de `hoje`, a data do restaurante devolvida pelo servidor;
+ * sem ela, `Últimos 7 dias` e `Este mês` ficam desabilitados, e `Tudo` e os
+ * campos continuam disponíveis.
  */
-export default function FiltroPeriodo({ dataInicial, dataFinal, onMudar }) {
+export default function FiltroPeriodo({ dataInicial, dataFinal, hoje, onMudar }) {
   const id = useId()
   const idDe = `${id}-de`
   const idAte = `${id}-ate`
@@ -44,6 +48,31 @@ export default function FiltroPeriodo({ dataInicial, dataFinal, onMudar }) {
             {TEXTOS_HISTORICO.LIMPAR_FILTRO}
           </button>
         )}
+      </div>
+      <div className="atalhos atalhos-periodo" role="group" aria-label={TEXTOS_HISTORICO.ATALHOS}>
+        <button
+          type="button"
+          className="atalho"
+          disabled={!hoje}
+          onClick={() => onMudar(ultimos7Dias(hoje))}
+        >
+          {TEXTOS_HISTORICO.ULTIMOS_7_DIAS}
+        </button>
+        <button
+          type="button"
+          className="atalho"
+          disabled={!hoje}
+          onClick={() => onMudar(esteMes(hoje))}
+        >
+          {TEXTOS_HISTORICO.ESTE_MES}
+        </button>
+        <button
+          type="button"
+          className="atalho"
+          onClick={() => onMudar({ dataInicial: '', dataFinal: '' })}
+        >
+          {TEXTOS_HISTORICO.TUDO}
+        </button>
       </div>
     </div>
   )

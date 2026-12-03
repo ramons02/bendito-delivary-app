@@ -15,7 +15,8 @@ const FILTRO_VAZIO = { dataInicial: '', dataFinal: '' }
  * dos totais e da lista, sem zeros nem valores de outro período. Na falha,
  * avisa sem mover o foco e oferece repetir o último pedido, com o mesmo
  * filtro. O filtro vive só nesta página: ao trocar de aba ele é descartado e,
- * ao voltar, a lista é pedida de novo sem filtro.
+ * ao voltar, a lista é pedida de novo sem filtro. Os atalhos usam o `hoje`
+ * da resposta mais recente, nunca o relógio do dispositivo.
  */
 export default function HistoricoPage() {
   const [filtro, setFiltro] = useState(FILTRO_VAZIO)
@@ -23,6 +24,7 @@ export default function HistoricoPage() {
   const [dados, setDados] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [falhou, setFalhou] = useState(false)
+  const [hoje, setHoje] = useState('')
   const ultimoPedido = useRef(0)
 
   useEffect(() => {
@@ -38,6 +40,7 @@ export default function HistoricoPage() {
         if (!vigente()) return
         setDados(resposta)
         setFalhou(false)
+        if (resposta?.hoje) setHoje(resposta.hoje)
       })
       .catch(() => {
         if (!vigente()) return
@@ -64,6 +67,7 @@ export default function HistoricoPage() {
       <FiltroPeriodo
         dataInicial={filtro.dataInicial}
         dataFinal={filtro.dataFinal}
+        hoje={hoje}
         onMudar={setFiltro}
       />
 
