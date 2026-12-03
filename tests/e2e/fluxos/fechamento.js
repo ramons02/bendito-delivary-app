@@ -82,8 +82,9 @@ export function testesDiaEncerrado() {
 }
 
 /**
- * Histórico mínimo: o dia encerrado aparece com início, encerramento, quantidade
- * de lançamentos e valores, sem nenhuma ação de escrita.
+ * Histórico mínimo da HU-002, na tela da HU-009: o dia encerrado aparece com
+ * data, hora de início, hora do fechamento, quantidade de lançamentos e
+ * valores, sem as sangrias na linha e sem nenhuma ação de escrita.
  */
 export function testesHistorico() {
   test('mostra o dia encerrado no histórico, somente leitura', async ({ page }) => {
@@ -109,13 +110,21 @@ export function testesHistorico() {
     const tabela = page.getByRole('table')
     await expect(tabela).toBeVisible()
     const linha = tabela.getByRole('row').nth(1)
-    await expect(linha).toContainText('01/12/2026 às 07:50')
-    await expect(linha).toContainText('01/12/2026 às 22:10')
-    await expect(linha).toContainText('R$ 120,00')
-    await expect(linha).toContainText('R$ 20,00')
-    await expect(linha).toContainText('R$ 10,00')
-    await expect(linha).toContainText('R$ 100,00')
-    await expect(page.getByRole('main').getByRole('button')).toHaveCount(0)
+    await expect(linha.getByRole('cell')).toHaveText([
+      '01/12/2026',
+      '07:50',
+      '22:10',
+      '3',
+      'R$ 120,00',
+      'R$ 20,00',
+      'R$ 100,00',
+      'Sem conferência',
+    ])
+    await expect(linha).not.toContainText('R$ 10,00')
+    await expect(page.getByRole('region', { name: 'Totais de todo o histórico' })).toContainText(
+      'R$ 10,00'
+    )
+    await expect(tabela.getByRole('button')).toHaveCount(0)
   })
 
   test('sem dias encerrados mostra a mensagem própria', async ({ page }) => {
@@ -123,6 +132,6 @@ export function testesHistorico() {
     await abrirTelaDoDia(page)
     await page.getByRole('button', { name: 'Histórico' }).click()
 
-    await expect(page.getByText('Nenhum dia encerrado até agora.')).toBeVisible()
+    await expect(page.getByText('O histórico ainda está vazio.')).toBeVisible()
   })
 }

@@ -1,0 +1,339 @@
+import { expect, test } from '@playwright/test'
+import { confirmarVenda, criarDia, prepararApi, preencherVenda } from '../apoio.js'
+import { fecharCaixa } from '../apoio/fechamento.js'
+import {
+  MASSA_PADRAO,
+  abrirHistorico,
+  abrirHistoricoCarregado,
+  celulasDaLinha,
+  conferirTotais,
+  diaEncerrado,
+  linhasDoHistorico,
+  portao,
+} from '../apoio/historico.js'
+
+const FALHA = 'Não foi possível carregar o histórico.'
+const CARREGANDO = 'Carregando o histórico.'
+const TOTAIS_TUDO = 'Totais de todo o histórico'
+
+const TOTAIS_DA_MASSA = [
+  ['Dias', '4'],
+  ['Entradas', 'R$ 1.552,50'],
+  ['Despesas', 'R$ 335,50'],
+  ['Sangrias', 'R$ 50,00'],
+  ['Resultado', 'R$ 1.217,00'],
+]
+
+const TOTAIS_ZERADOS = [
+  ['Dias', '0'],
+  ['Entradas', 'R$ 0,00'],
+  ['Despesas', 'R$ 0,00'],
+  ['Sangrias', 'R$ 0,00'],
+  ['Resultado', 'R$ 0,00'],
+]
+
+const ACOES_DE_ESCRITA =
+  /lançar|registrar|alterar|editar|estornar|cancelar|reabrir|excluir|fechar|confirmar/i
+
+function falhaSimulada(status) {
+  return {
+    status,
+    contentType: 'application/json',
+    body: JSON.stringify({ message: 'Erro interno.', status }),
+  }
+}
+
+/** A página não rola na horizontal, mesmo com a tabela larga. */
+async function semRolagemHorizontal(page) {
+  const sobra = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+  )
+  expect(sobra).toBeLessThanOrEqual(0)
+}
+
+/**
+ * Lista do histórico de dias encerrados (HU-009, cenários 1 a 6 e 13 do guia
+ * rápido): ordem, colunas, diferença, totais de todo o histórico, dia em
+ * andamento fora, dia recém-encerrado no topo, carregamento, falha e somente
+ * leitura.
+ */
+export function testesHistoricoLista() {
+  test('histórico vazio mostra a mensagem e os totais zerados', async ({ page }) => {
+    await prepararApi(page)
+    await abrirHistoricoCarregado(page)
+
+    await expect(page.getByText('O histórico ainda está vazio.')).toBeVisible()
+    await expect(page.getByRole('table')).toHaveCount(0)
+    await conferirTotais(page, TOTAIS_TUDO, TOTAIS_ZERADOS)
+    await semRolagemHorizontal(page)
+  })
+
+  test('lista do mais recente para o mais antigo com as colunas da HU-009', async ({ page }) => {
+    const estado = await prepararApi(page, {
+      dia: criarDia({ id: 18 }),
+      encerrados: MASSA_PADRAO,
+    })
+    await abrirHistoricoCarregado(page)
+
+    const tabela = page.getByRole('table')
+    await expect(tabela.getByRole('columnheader')).toHaveText([
+      'Data',
+      'Início',
+      'Fechamento',
+      'Lançamentos',
+      'Entradas',
+      'Despesas',
+      'Resultado do dia',
+      'Diferença do caixa',
+    ])
+    const linhas = linhasDoHistorico(page)
+    await expect(linhas).toHaveCount(4)
+    await expect(linhas.locator('td:first-child')).toHaveText([
+      '30/11/2026',
+      '29/11/2026',
+      '28/11/2026',
+      '20/11/2026',
+    ])
+    expect(await celulasDaLinha(linhas.nth(0))).toEqual([
+      '30/11/2026',
+      '08:15',
+      '23:48',
+      '12',
+      'R$ 842,50',
+      'R$ 120,00',
+      'R$ 722,50',
+      'Sobra de R$ 5,00',
+    ])
+    const diaDepoisDaMeiaNoite = await celulasDaLinha(linhas.nth(2))
+    expect(diaDepoisDaMeiaNoite.slice(0, 3)).toEqual(['28/11/2026', '19:40', '00:30'])
+    expect(diaDepoisDaMeiaNoite[6]).toBe('-R$ 50,00')
+    expect(estado.pedidosHistorico).toContainEqual({ dataInicial: null, dataFinal: null })
+    await semRolagemHorizontal(page)
+  })
+
+  test('identifica sobra, falta, exato e sem conferência', async ({ page }) => {
+    await prepararApi(page, { dia: criarDia({ id: 18 }), encerrados: MASSA_PADRAO })
+    await abrirHistoricoCarregado(page)
+
+    await expect(linhasDoHistorico(page).locator('td:last-child')).toHaveText([
+      'Sobra de R$ 5,00',
+      'Falta de R$ 3,00',
+      'Sem conferência',
+      'Exato',
+    ])
+  })
+
+  test('mostra os totais de todo o histórico, com o dia sem conferência', async ({ page }) => {
+    await prepararApi(page, { dia: criarDia({ id: 18 }), encerrados: MASSA_PADRAO })
+    await abrirHistoricoCarregado(page)
+
+    await conferirTotais(page, TOTAIS_TUDO, TOTAIS_DA_MASSA)
+  })
+
+  test('mostra o resultado negativo do período com o sinal', async ({ page }) => {
+    await prepararApi(page, {
+      dia: criarDia({ id: 18 }),
+      encerrados: [MASSA_PADRAO[1]],
+    })
+    await abrirHistoricoCarregado(page)
+
+    await conferirTotais(page, TOTAIS_TUDO, [
+      ['Dias', '1'],
+      ['Entradas', 'R$ 70,00'],
+      ['Despesas', 'R$ 120,00'],
+      ['Sangrias', 'R$ 0,00'],
+      ['Resultado', '-R$ 50,00'],
+    ])
+  })
+
+  test('o dia em andamento fica fora e o recém-encerrado aparece no topo ao voltar à aba', async ({
+    page,
+  }) => {
+    const estado = await prepararApi(page, {
+      dia: criarDia({ id: 18 }),
+      encerrados: MASSA_PADRAO,
+    })
+    await abrirHistorico(page)
+    await expect(linhasDoHistorico(page)).toHaveCount(4)
+    await page.getByRole('button', { name: 'Vendas do dia' }).click()
+
+    await preencherVenda(page, { valor: '50,00' })
+    await confirmarVenda(page)
+    await expect(page.getByText('1 lançamento no dia')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Histórico' }).click()
+    await expect(linhasDoHistorico(page)).toHaveCount(4)
+    await expect(page.getByRole('table')).not.toContainText('02/12/2026')
+    await conferirTotais(page, TOTAIS_TUDO, TOTAIS_DA_MASSA)
+
+    await page.getByRole('button', { name: 'Vendas do dia' }).click()
+    await fecharCaixa(page, { contado: '0,00' })
+    await expect(page.getByText('Caixa encerrado. O novo dia já está em andamento.')).toBeVisible()
+    const pedidosAntes = estado.pedidosHistorico.length
+
+    await page.getByRole('button', { name: 'Histórico' }).click()
+
+    await expect(linhasDoHistorico(page)).toHaveCount(5)
+    expect(await celulasDaLinha(linhasDoHistorico(page).first())).toEqual([
+      '02/12/2026',
+      '08:15',
+      '23:48',
+      '1',
+      'R$ 50,00',
+      'R$ 0,00',
+      'R$ 50,00',
+      'Exato',
+    ])
+    await conferirTotais(page, TOTAIS_TUDO, [
+      ['Dias', '5'],
+      ['Entradas', 'R$ 1.602,50'],
+      ['Despesas', 'R$ 335,50'],
+      ['Sangrias', 'R$ 50,00'],
+      ['Resultado', 'R$ 1.267,00'],
+    ])
+    expect(estado.pedidosHistorico.length).toBeGreaterThan(pedidosAntes)
+  })
+
+  test('mostra o carregamento sem zeros nem lista enquanto a resposta não chega', async ({
+    page,
+  }) => {
+    const espera = portao()
+    await prepararApi(page, {
+      dia: criarDia({ id: 18 }),
+      encerrados: MASSA_PADRAO,
+      responderHistorico: async () => {
+        await espera.aberto
+        return undefined
+      },
+    })
+    await abrirHistorico(page)
+
+    const historico = page.getByRole('region', { name: 'Histórico de dias encerrados' })
+    await expect(historico.getByRole('status')).toHaveText(CARREGANDO)
+    await expect(historico.getByText(/R\$/)).toHaveCount(0)
+    await expect(page.getByRole('table')).toHaveCount(0)
+
+    espera.liberar()
+    await expect(linhasDoHistorico(page)).toHaveCount(4)
+    await expect(page.getByText(CARREGANDO)).toHaveCount(0)
+  })
+
+  test('na falha avisa sem lista nem totais, sem mover o foco, e tenta de novo', async ({
+    page,
+  }) => {
+    // O modo vale para todos os pedidos até o teste trocá-lo, porque o modo
+    // estrito do React em desenvolvimento repete o pedido da abertura.
+    let modo = '500'
+    const segura = portao()
+    await prepararApi(page, {
+      dia: criarDia({ id: 18 }),
+      encerrados: MASSA_PADRAO,
+      responderHistorico: async ({ rota }) => {
+        if (modo === '500') return falhaSimulada(500)
+        if (modo === '400') return falhaSimulada(400)
+        if (modo === 'segura') {
+          await segura.aberto
+          return falhaSimulada(500)
+        }
+        if (modo === 'rede') {
+          await rota.abort('failed')
+          return 'abortada'
+        }
+        return undefined
+      },
+    })
+    await abrirHistorico(page)
+    const abaHistorico = page.getByRole('button', { name: 'Histórico' })
+
+    await expect(page.getByRole('alert')).toHaveText(FALHA)
+    await expect(abaHistorico).toBeFocused()
+    await expect(page.getByRole('table')).toHaveCount(0)
+    await expect(page.getByRole('region', { name: /^Totais/ })).toHaveCount(0)
+    const tentar = page.getByRole('button', { name: 'Tentar de novo' })
+
+    // A nova tentativa segura a resposta: o botão fica desabilitado até ela voltar.
+    modo = 'segura'
+    await tentar.click()
+    await expect(tentar).toBeDisabled()
+    segura.liberar()
+    await expect(tentar).toBeEnabled()
+    await expect(page.getByRole('alert')).toHaveText(FALHA)
+
+    // Falha de rede.
+    modo = 'rede'
+    await tentar.click()
+    await expect(tentar).toBeEnabled()
+    await expect(page.getByRole('alert')).toHaveText(FALHA)
+    await expect(page.getByRole('table')).toHaveCount(0)
+
+    // Recusa 400 também é falha de carregamento.
+    modo = '400'
+    await tentar.click()
+    await expect(tentar).toBeEnabled()
+    await expect(page.getByRole('alert')).toHaveText(FALHA)
+
+    modo = 'normal'
+    await tentar.click()
+    await expect(linhasDoHistorico(page)).toHaveCount(4)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await conferirTotais(page, TOTAIS_TUDO, TOTAIS_DA_MASSA)
+  })
+
+  test('não oferece ação de lançar, alterar, estornar, cancelar ou reabrir', async ({ page }) => {
+    await prepararApi(page, { dia: criarDia({ id: 18 }), encerrados: MASSA_PADRAO })
+    await abrirHistoricoCarregado(page)
+    await expect(linhasDoHistorico(page)).toHaveCount(4)
+
+    const historico = page.getByRole('region', { name: 'Histórico de dias encerrados' })
+    await expect(historico.getByRole('button', { name: ACOES_DE_ESCRITA })).toHaveCount(0)
+    await expect(page.getByRole('table').getByRole('button')).toHaveCount(0)
+    await expect(historico.getByRole('textbox')).toHaveCount(0)
+    await expect(historico).not.toContainText(/[‒–—―]/)
+  })
+}
+
+/**
+ * Muitos dias em largura de celular (cenário 14): a lista traz todos, os totais
+ * saem exatos, a tabela rola dentro do cartão e a página não rola na
+ * horizontal.
+ */
+export function testesHistoricoMuitosDias() {
+  test('com 400 dias a lista traz todos, os totais saem exatos e a tabela rola no cartão', async ({
+    page,
+  }) => {
+    const encerrados = Array.from({ length: 400 }, (_, i) => {
+      const data = new Date(Date.UTC(2025, 10, 1 + i)).toISOString().slice(0, 10)
+      return diaEncerrado({
+        id: 1000 + i,
+        dataInicio: data,
+        horaInicio: '08:00:00',
+        encerradoEm: `${data}T22:00:00-03:00`,
+        totalLancamentos: 1,
+        totalEntradas: '99999.99',
+        totalDespesas: '0.00',
+        totalSangrias: '0.00',
+        resultado: '99999.99',
+        diferenca: '0.00',
+        situacao: 'EXATO',
+      })
+    })
+    await prepararApi(page, { dia: criarDia({ id: 2000 }), encerrados })
+    await abrirHistoricoCarregado(page)
+
+    await expect(linhasDoHistorico(page)).toHaveCount(400)
+    await conferirTotais(page, TOTAIS_TUDO, [
+      ['Dias', '400'],
+      ['Entradas', 'R$ 39.999.996,00'],
+      ['Despesas', 'R$ 0,00'],
+      ['Sangrias', 'R$ 0,00'],
+      ['Resultado', 'R$ 39.999.996,00'],
+    ])
+    const rolagem = page.locator('.tabela-rolagem')
+    const larguras = await rolagem.evaluate((el) => ({
+      conteudo: el.scrollWidth,
+      visivel: el.clientWidth,
+    }))
+    expect(larguras.conteudo).toBeGreaterThan(larguras.visivel)
+    await semRolagemHorizontal(page)
+  })
+}

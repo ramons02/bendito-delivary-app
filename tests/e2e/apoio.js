@@ -93,7 +93,9 @@ function recebimentoEmDinheiro(corpo) {
  * `vendas` e `saidas` semeiam lançamentos já gravados, no formato que a
  * simulação guarda, para o resumo do dia e a listagem partirem deles.
  * `responderListagem` e `responderEstorno` simulam recusas e atrasos da
- * listagem das movimentações e do estorno. `instanteDoEstorno` é a data e a
+ * listagem das movimentações e do estorno. `responderHistorico` faz o mesmo
+ * com o histórico de dias encerrados, e `hoje` é a data do restaurante que o
+ * servidor simulado devolve nele. `instanteDoEstorno` é a data e a
  * hora que o servidor simulado grava no estorno.
  */
 export async function prepararApi(
@@ -110,7 +112,9 @@ export async function prepararApi(
     responderResumo,
     responderListagem,
     responderEstorno,
+    responderHistorico,
     instanteDoEstorno = '2026-12-02T12:41:17-03:00',
+    hoje = '2026-12-01',
   } = {}
 ) {
   const estado = {
@@ -127,6 +131,8 @@ export async function prepararApi(
     pedidosListagem: [],
     estornos: [],
     instanteDoEstorno,
+    pedidosHistorico: [],
+    hoje,
     // Relógio da simulação: cada lançamento registrado recebe o minuto seguinte.
     registros: 0,
   }
@@ -142,7 +148,19 @@ export async function prepararApi(
     }
 
     if (metodo === 'GET' && caminho === '/api/v1/dias/encerrados') {
-      return rota.fulfill(json({ itens: estado.encerrados }))
+      const parametros = new URL(requisicao.url()).searchParams
+      const filtro = {
+        dataInicial: parametros.get('dataInicial'),
+        dataFinal: parametros.get('dataFinal'),
+      }
+      estado.pedidosHistorico.push(filtro)
+      if (responderHistorico) {
+        const resposta = await responderHistorico({ filtro, estado, rota })
+        // 'abortada' indica que o teste já derrubou o pedido, simulando a falha de rede.
+        if (resposta === 'abortada') return undefined
+        if (resposta) return rota.fulfill(resposta)
+      }
+      return rota.fulfill(historicoSimulado(estado, filtro))
     }
 
     if (metodo === 'POST' && caminho === '/api/v1/dias/atual/conferir') {
@@ -271,6 +289,76 @@ export async function prepararApi(
   })
 
   return estado
+}
+
+const MENSAGENS_HISTORICO_SIMULADO = {
+  dataInicial: 'Informe a data inicial no formato AAAA-MM-DD.',
+  dataFinal: 'Informe a data final no formato AAAA-MM-DD.',
+}
+
+/** Data `AAAA-MM-DD` em dígitos ASCII e existente no calendário, como a API confere. */
+function dataValida(texto) {
+  const encontrado = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto)
+  if (!encontrado) return false
+  const [, ano, mes, dia] = encontrado.map(Number)
+  const data = new Date(Date.UTC(ano, mes - 1, dia))
+  return (
+    data.getUTCFullYear() === ano && data.getUTCMonth() === mes - 1 && data.getUTCDate() === dia
+  )
+}
+
+/**
+ * Histórico de dias encerrados como a API devolve (HU-009): filtro pela data de
+ * início com as duas pontas incluídas, cada uma só quando informada, data
+ * vazia como não informada, a inicial conferida antes da final, ordem pelo
+ * encerramento mais recente e maior identificador, totais somados dos itens,
+ * `historicoVazio` independente do filtro e `hoje` do restaurante.
+ */
+export function historicoSimulado(estado, { dataInicial, dataFinal } = {}) {
+  for (const [campo, valor] of [
+    ['dataInicial', dataInicial],
+    ['dataFinal', dataFinal],
+  ]) {
+    if (valor && !dataValida(valor)) {
+      return recusaDeCampo(campo, MENSAGENS_HISTORICO_SIMULADO[campo])
+    }
+  }
+  const itens = estado.encerrados
+    .filter(
+      (dia) =>
+        (!dataInicial || dia.dataInicio >= dataInicial) &&
+        (!dataFinal || dia.dataInicio <= dataFinal)
+    )
+    .map((dia) => ({
+      id: dia.id,
+      dataInicio: dia.dataInicio,
+      horaInicio: dia.horaInicio,
+      encerradoEm: dia.encerradoEm,
+      totalLancamentos: Number(dia.totalLancamentos ?? 0),
+      totalEntradas: dia.totalEntradas,
+      totalDespesas: dia.totalDespesas,
+      totalSangrias: dia.totalSangrias,
+      resultado: dia.resultado,
+      diferenca: dia.diferenca ?? null,
+      situacao: dia.situacao ?? null,
+    }))
+    .sort(
+      (a, b) => new Date(b.encerradoEm) - new Date(a.encerradoEm) || Number(b.id) - Number(a.id)
+    )
+  const somarCampo = (campo) =>
+    deCentavos(itens.reduce((total, item) => total + centavos(item[campo]), 0))
+  return json({
+    hoje: estado.hoje,
+    historicoVazio: estado.encerrados.length === 0,
+    totais: {
+      quantidadeDias: itens.length,
+      totalEntradas: somarCampo('totalEntradas'),
+      totalDespesas: somarCampo('totalDespesas'),
+      totalSangrias: somarCampo('totalSangrias'),
+      resultado: somarCampo('resultado'),
+    },
+    itens,
+  })
 }
 
 const MENSAGENS_FECHAMENTO_SIMULADO = {
