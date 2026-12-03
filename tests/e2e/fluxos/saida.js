@@ -81,7 +81,11 @@ export function testesSaidaSangria() {
   test('a sangria fixa a origem na gaveta e fica fora das despesas', async ({ page }) => {
     const estado = await prepararApi(page)
     await abrirTelaDoDia(page)
-    await preencherVenda(page, { valor: '200,00', formaPagamento: 'Dinheiro', valorRecebido: '200,00' })
+    await preencherVenda(page, {
+      valor: '200,00',
+      formaPagamento: 'Dinheiro',
+      valorRecebido: '200,00',
+    })
     await confirmarVenda(page)
     await expect(page.getByText('1 lançamento no dia')).toBeVisible()
 
@@ -89,10 +93,9 @@ export function testesSaidaSangria() {
     await preencherSaida(page, { valor: '100,00', categoria: 'Sangria', origem: null })
 
     await expect(page.getByText('Sangria sempre sai do dinheiro da gaveta.')).toBeVisible()
-    await expect(page.getByRole('radio', { name: 'Dinheiro da gaveta', exact: true })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    )
+    await expect(
+      page.getByRole('radio', { name: 'Dinheiro da gaveta', exact: true })
+    ).toHaveAttribute('aria-checked', 'true')
     await expect(page.getByRole('radio', { name: 'Conta/PIX', exact: true })).toBeDisabled()
 
     await confirmarSaida(page)
@@ -101,7 +104,10 @@ export function testesSaidaSangria() {
     await expect(cartao(page, 'Sangrias')).toContainText('R$ 100,00')
     await expect(cartao(page, 'Despesas')).toContainText('R$ 0,00')
     await expect(cartao(page, 'Resultado do dia')).toContainText('R$ 200,00')
-    expect(estado.tentativasSaida[0]).toMatchObject({ categoria: 'SANGRIA', origemRecurso: 'GAVETA' })
+    expect(estado.tentativasSaida[0]).toMatchObject({
+      categoria: 'SANGRIA',
+      origemRecurso: 'GAVETA',
+    })
   })
 
   test('ao trocar de Sangria para outra categoria a origem continua na gaveta e pode mudar', async ({
@@ -115,10 +121,9 @@ export function testesSaidaSangria() {
     await page.getByRole('radio', { name: 'Outras Despesas', exact: true }).click()
 
     await expect(page.getByText('Sangria sempre sai do dinheiro da gaveta.')).toBeHidden()
-    await expect(page.getByRole('radio', { name: 'Dinheiro da gaveta', exact: true })).toHaveAttribute(
-      'aria-checked',
-      'true'
-    )
+    await expect(
+      page.getByRole('radio', { name: 'Dinheiro da gaveta', exact: true })
+    ).toHaveAttribute('aria-checked', 'true')
     const pix = page.getByRole('radio', { name: 'Conta/PIX', exact: true })
     await expect(pix).toBeEnabled()
     await pix.click()

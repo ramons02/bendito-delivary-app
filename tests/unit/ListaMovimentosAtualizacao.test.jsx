@@ -119,7 +119,10 @@ describe('Listagem, quando é pedida', () => {
       descricao: null,
       registradoEm: '2026-12-01T13:00:00-03:00',
     })
-    listar.mockResolvedValueOnce({ ...listagemDoExemplo(), itens: [nova, ...listagemDoExemplo().itens] })
+    listar.mockResolvedValueOnce({
+      ...listagemDoExemplo(),
+      itens: [nova, ...listagemDoExemplo().itens],
+    })
     await registrarUmaVenda(user)
 
     await waitFor(() => expect(linhas()).toHaveLength(5))
@@ -134,7 +137,11 @@ describe('Listagem, quando é pedida', () => {
     await abrirTela()
 
     await user.click(screen.getByRole('tab', { name: 'Nova saída' }))
-    listar.mockResolvedValueOnce({ diaId: 17, estado: 'EM_ANDAMENTO', itens: [saida({ valor: '60.00' })] })
+    listar.mockResolvedValueOnce({
+      diaId: 17,
+      estado: 'EM_ANDAMENTO',
+      itens: [saida({ valor: '60.00' })],
+    })
     await preencherSaida(user)
     await user.click(screen.getByRole('button', { name: 'Registrar saída' }))
 
@@ -223,10 +230,9 @@ describe('Listagem, falhas', () => {
     const user = userEvent.setup()
     listar.mockRejectedValueOnce(new ErroApi(500, {}))
     render(<DiaPage />)
-    const botao = await within(await screen.findByRole('region', { name: 'Movimentações do dia' })).findByRole(
-      'button',
-      { name: 'Tentar de novo' }
-    )
+    const botao = await within(
+      await screen.findByRole('region', { name: 'Movimentações do dia' })
+    ).findByRole('button', { name: 'Tentar de novo' })
 
     const pendente = adiado()
     listar.mockReturnValueOnce(pendente.promessa)

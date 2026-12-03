@@ -91,7 +91,9 @@ describe('ListaMovimentos, onde aparece o Estornar', () => {
     render(<ListaMovimentos lista={listagemDoExemplo()} onEstornar={vi.fn()} />)
 
     expect(screen.getAllByRole('button', { name: 'Estornar' })).toHaveLength(3)
-    expect(within(linhaDe(4823)).queryByRole('button', { name: 'Estornar' })).not.toBeInTheDocument()
+    expect(
+      within(linhaDe(4823)).queryByRole('button', { name: 'Estornar' })
+    ).not.toBeInTheDocument()
   })
 
   it('nunca com o dia encerrado', () => {
@@ -124,7 +126,9 @@ describe('Estorno, confirmação na linha', () => {
     await abrirConfirmacao(user, 4824)
 
     expect(screen.getAllByRole('button', { name: 'Confirmar estorno' })).toHaveLength(1)
-    expect(within(linhaDe(4824)).getByRole('button', { name: 'Confirmar estorno' })).toBeInTheDocument()
+    expect(
+      within(linhaDe(4824)).getByRole('button', { name: 'Confirmar estorno' })
+    ).toBeInTheDocument()
     expect(within(linhaDe(4822)).getByRole('button', { name: 'Estornar' })).toBeInTheDocument()
     expect(estornar).not.toHaveBeenCalled()
   })
@@ -166,7 +170,9 @@ describe('Estorno, confirmação na linha', () => {
 describe('Estorno, resultado', () => {
   it('no sucesso pede a listagem e o resumo de novo e leva o foco à linha estornada', async () => {
     const user = userEvent.setup()
-    estornar.mockResolvedValueOnce(venda({ estornado: true, estornadoEm: '2026-12-01T12:50:00-03:00' }))
+    estornar.mockResolvedValueOnce(
+      venda({ estornado: true, estornadoEm: '2026-12-01T12:50:00-03:00' })
+    )
     await abrirTela()
     listar.mockImplementation(async () => estornadaNoExemplo())
 
@@ -178,31 +184,44 @@ describe('Estorno, resultado', () => {
     expect(listar).toHaveBeenCalledTimes(2)
     expect(obterResumo).toHaveBeenCalledTimes(2)
     expect(obterResumo).toHaveBeenLastCalledWith(17)
-    expect(within(linhaDe(4822)).queryByRole('button', { name: 'Estornar' })).not.toBeInTheDocument()
+    expect(
+      within(linhaDe(4822)).queryByRole('button', { name: 'Estornar' })
+    ).not.toBeInTheDocument()
   })
 
   it.each([
-    ['422 de dia encerrado', new ErroApi(422, { mensagem: MENSAGENS_DIA.DIA_ENCERRADO }), MENSAGENS_DIA.DIA_ENCERRADO],
-    ['404 de dia não encontrado', new ErroApi(404, { mensagem: 'Dia não encontrado.' }), 'Dia não encontrado.'],
-  ])('com %s mostra a mensagem e passa ao dia atual numa única recarga', async (_nome, falha, mensagem) => {
-    const user = userEvent.setup()
-    buscarDiaAtual
-      .mockResolvedValueOnce(dia())
-      .mockResolvedValueOnce(dia({ id: 18, horaInicio: '23:48:12', totalLancamentos: 0 }))
-    estornar.mockRejectedValueOnce(falha)
-    await abrirTela()
-    listar.mockImplementation(async (diaId) => listagemVazia(diaId))
+    [
+      '422 de dia encerrado',
+      new ErroApi(422, { mensagem: MENSAGENS_DIA.DIA_ENCERRADO }),
+      MENSAGENS_DIA.DIA_ENCERRADO,
+    ],
+    [
+      '404 de dia não encontrado',
+      new ErroApi(404, { mensagem: 'Dia não encontrado.' }),
+      'Dia não encontrado.',
+    ],
+  ])(
+    'com %s mostra a mensagem e passa ao dia atual numa única recarga',
+    async (_nome, falha, mensagem) => {
+      const user = userEvent.setup()
+      buscarDiaAtual
+        .mockResolvedValueOnce(dia())
+        .mockResolvedValueOnce(dia({ id: 18, horaInicio: '23:48:12', totalLancamentos: 0 }))
+      estornar.mockRejectedValueOnce(falha)
+      await abrirTela()
+      listar.mockImplementation(async (diaId) => listagemVazia(diaId))
 
-    await abrirConfirmacao(user)
-    await user.click(screen.getByRole('button', { name: 'Confirmar estorno' }))
+      await abrirConfirmacao(user)
+      await user.click(screen.getByRole('button', { name: 'Confirmar estorno' }))
 
-    expect(await screen.findByText(mensagem)).toHaveAttribute('role', 'alert')
-    expect(await screen.findByText('Dia em andamento desde 02/12/2026 23:48')).toBeInTheDocument()
-    expect(await screen.findByText('Ainda não houve lançamentos neste dia.')).toBeInTheDocument()
-    expect(buscarDiaAtual).toHaveBeenCalledTimes(2)
-    expect(listar.mock.calls.map(([id]) => id)).toEqual([17, 18])
-    expect(obterResumo.mock.calls.map(([id]) => id)).toEqual([17, 18])
-  })
+      expect(await screen.findByText(mensagem)).toHaveAttribute('role', 'alert')
+      expect(await screen.findByText('Dia em andamento desde 02/12/2026 23:48')).toBeInTheDocument()
+      expect(await screen.findByText('Ainda não houve lançamentos neste dia.')).toBeInTheDocument()
+      expect(buscarDiaAtual).toHaveBeenCalledTimes(2)
+      expect(listar.mock.calls.map(([id]) => id)).toEqual([17, 18])
+      expect(obterResumo.mock.calls.map(([id]) => id)).toEqual([17, 18])
+    }
+  )
 
   it('com 404 de movimentação mostra a mensagem, fecha a confirmação e pede a listagem', async () => {
     const user = userEvent.setup()
@@ -257,7 +276,9 @@ describe('Estorno, resultado', () => {
     expect(obterResumo).toHaveBeenCalledTimes(1)
     expect(linhaDe(4822)).not.toHaveClass('estornada')
 
-    estornar.mockResolvedValueOnce(venda({ estornado: true, estornadoEm: '2026-12-01T12:50:00-03:00' }))
+    estornar.mockResolvedValueOnce(
+      venda({ estornado: true, estornadoEm: '2026-12-01T12:50:00-03:00' })
+    )
     await user.click(screen.getByRole('button', { name: 'Confirmar estorno' }))
     await waitFor(() => expect(estornar).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(screen.queryByText(FALHA_ESTORNO)).not.toBeInTheDocument())

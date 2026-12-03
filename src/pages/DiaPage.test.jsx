@@ -51,9 +51,7 @@ describe('DiaPage, abertura sem etapa de caixa', () => {
     render(<DiaPage />)
 
     expect(await screen.findByText('Vendas de hoje')).toBeInTheDocument()
-    expect(
-      await screen.findByText('Dia em andamento desde 02/12/2026 08:15')
-    ).toBeInTheDocument()
+    expect(await screen.findByText('Dia em andamento desde 02/12/2026 08:15')).toBeInTheDocument()
     expect(screen.getByRole('form', { name: 'Registrar venda' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /abrir/i })).not.toBeInTheDocument()
   })

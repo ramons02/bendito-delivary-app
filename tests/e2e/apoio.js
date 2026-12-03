@@ -357,7 +357,8 @@ export function fechamentoSimulado(estado, corpo, { encerrar }) {
   const diaId = /^\d+$/.test(diaIdTexto) ? Number(diaIdTexto) : NaN
   const existe = [estado.dia, ...estado.encerrados].some((item) => Number(item.id) === diaId)
   if (!existe) return json({ sucesso: false, mensagem: 'Dia não encontrado.' }, 404)
-  if (diaId !== Number(estado.dia.id)) return json({ sucesso: false, mensagem: M.DIA_JA_ENCERRADO }, 422)
+  if (diaId !== Number(estado.dia.id))
+    return json({ sucesso: false, mensagem: M.DIA_JA_ENCERRADO }, 422)
   if (!temMovimentacaoSimulada(estado, diaId)) {
     return json({ sucesso: false, mensagem: M.SEM_MOVIMENTACOES }, 422)
   }
@@ -404,12 +405,12 @@ function itemDaListagem(item, tipo) {
     diaId: Number(item.diaId),
     tipo,
     valor: Number(item.valor).toFixed(2),
-    canal: venda ? item.canal ?? null : null,
-    formaPagamento: venda ? item.formaPagamento ?? null : null,
-    valorRecebido: venda ? item.valorRecebido ?? null : null,
-    troco: venda ? item.troco ?? null : null,
-    categoria: venda ? null : item.categoria ?? null,
-    origemRecurso: venda ? null : item.origemRecurso ?? null,
+    canal: venda ? (item.canal ?? null) : null,
+    formaPagamento: venda ? (item.formaPagamento ?? null) : null,
+    valorRecebido: venda ? (item.valorRecebido ?? null) : null,
+    troco: venda ? (item.troco ?? null) : null,
+    categoria: venda ? null : (item.categoria ?? null),
+    origemRecurso: venda ? null : (item.origemRecurso ?? null),
     descricao: item.descricao ?? null,
     origem: item.origem ?? 'MANUAL',
     registradoEm: item.registradoEm ?? REGISTRO_SEMEADO,
@@ -430,8 +431,12 @@ export function listagemSimulada(estado, diaIdTexto) {
     return json({ sucesso: false, mensagem: 'Dia não encontrado.' }, 404)
   }
   const itens = [
-    ...estado.vendas.filter((item) => Number(item.diaId) === diaId).map((item) => itemDaListagem(item, 'VENDA')),
-    ...estado.saidas.filter((item) => Number(item.diaId) === diaId).map((item) => itemDaListagem(item, 'SAIDA')),
+    ...estado.vendas
+      .filter((item) => Number(item.diaId) === diaId)
+      .map((item) => itemDaListagem(item, 'VENDA')),
+    ...estado.saidas
+      .filter((item) => Number(item.diaId) === diaId)
+      .map((item) => itemDaListagem(item, 'SAIDA')),
   ].sort((a, b) => b.registradoEm.localeCompare(a.registradoEm) || b.id - a.id)
   return json({ diaId, estado: registro.estado, itens })
 }
@@ -458,8 +463,12 @@ export function estornoSimulado(estado, diaIdTexto, lancamentoIdTexto) {
     )
   }
   const lancamentoId = /^\d+$/.test(String(lancamentoIdTexto)) ? Number(lancamentoIdTexto) : NaN
-  const daVenda = estado.vendas.find((item) => item.id === lancamentoId && Number(item.diaId) === diaId)
-  const daSaida = estado.saidas.find((item) => item.id === lancamentoId && Number(item.diaId) === diaId)
+  const daVenda = estado.vendas.find(
+    (item) => item.id === lancamentoId && Number(item.diaId) === diaId
+  )
+  const daSaida = estado.saidas.find(
+    (item) => item.id === lancamentoId && Number(item.diaId) === diaId
+  )
   const item = daVenda ?? daSaida
   if (!item) {
     return json({ sucesso: false, mensagem: 'Movimentação não encontrada.' }, 404)
@@ -495,7 +504,9 @@ export function resumoSimulado(estado, diaIdTexto) {
   const vendas = estado.vendas.filter((item) => Number(item.diaId) === diaId && !item.estornadoEm)
   const saidas = estado.saidas.filter((item) => Number(item.diaId) === diaId && !item.estornadoEm)
 
-  const vendasEmDinheiro = somarCentavos(vendas.filter((item) => item.formaPagamento === 'DINHEIRO'))
+  const vendasEmDinheiro = somarCentavos(
+    vendas.filter((item) => item.formaPagamento === 'DINHEIRO')
+  )
   const saidasDaGaveta = somarCentavos(saidas.filter((item) => item.origemRecurso === 'GAVETA'))
   const porFormaPagamento = FORMAS_DIGITAIS.map((forma) => ({
     formaPagamento: forma,
@@ -532,7 +543,12 @@ export function resumoSimulado(estado, diaIdTexto) {
 
 function recusaDeCampo(campo, mensagem) {
   return json(
-    { message: `[${campo}] ${mensagem}`, severity: 'WARNING', timestamp: '2026-12-02T12:00:00', status: 400 },
+    {
+      message: `[${campo}] ${mensagem}`,
+      severity: 'WARNING',
+      timestamp: '2026-12-02T12:00:00',
+      status: 400,
+    },
     400
   )
 }

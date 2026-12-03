@@ -100,6 +100,7 @@ export default function FormVenda({ diaId, onRegistrar, onAtualizarDia, desabili
   const [descricao, setDescricao] = useState('')
   const [erros, setErros] = useState({})
   const [mensagem, setMensagem] = useState('')
+  const [sucesso, setSucesso] = useState('')
   const [enviando, setEnviando] = useState(false)
   const enviandoRef = useRef(false)
   const campoValor = useRef(null)
@@ -134,6 +135,7 @@ export default function FormVenda({ diaId, onRegistrar, onAtualizarDia, desabili
     })
     setErros(encontrados)
     setMensagem('')
+    setSucesso('')
     if (Object.keys(encontrados).length > 0) return
 
     enviandoRef.current = true
@@ -147,7 +149,7 @@ export default function FormVenda({ diaId, onRegistrar, onAtualizarDia, desabili
         descricao,
       })
       limpar()
-      setMensagem('Venda registrada.')
+      setSucesso('Venda registrada.')
       onRegistrar?.(venda)
       campoValor.current?.focus()
     } catch (erro) {
@@ -256,6 +258,11 @@ export default function FormVenda({ diaId, onRegistrar, onAtualizarDia, desabili
       {mensagem && (
         <p className="aviso-erro" role="alert">
           {mensagem}
+        </p>
+      )}
+      {sucesso && (
+        <p className="aviso-ok" role="status">
+          {sucesso}
         </p>
       )}
 

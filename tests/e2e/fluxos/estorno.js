@@ -162,7 +162,9 @@ export function testesEstorno() {
     expect(estado.vendas[1].estornadoEm).toBeUndefined()
   })
 
-  test('na falha de rede avisa, mantém a confirmação e permite tentar de novo', async ({ page }) => {
+  test('na falha de rede avisa, mantém a confirmação e permite tentar de novo', async ({
+    page,
+  }) => {
     let derrubar = true
     const estado = await prepararApi(page, {
       ...lancamentos(),

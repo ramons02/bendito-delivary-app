@@ -91,7 +91,9 @@ function lancamentosDoCenario2(diaId = 17) {
  * troco só na venda em dinheiro com troco.
  */
 export function testesMovimentacoes() {
-  test('mostra as movimentações do dia na ordem e com os campos de cada linha', async ({ page }) => {
+  test('mostra as movimentações do dia na ordem e com os campos de cada linha', async ({
+    page,
+  }) => {
     const { vendas, saidas } = lancamentosDoCenario2()
     await prepararApi(page, { dia: criarDia({ totalLancamentos: 5 }), vendas, saidas })
     await abrirTelaDoDia(page)
@@ -128,7 +130,9 @@ export function testesMovimentacoes() {
     expect(comTroco).toContain('Recebido R$ 50,00, troco R$ 17,50')
   })
 
-  test('a venda e a saída registradas aparecem no topo sem recarregar a página', async ({ page }) => {
+  test('a venda e a saída registradas aparecem no topo sem recarregar a página', async ({
+    page,
+  }) => {
     const estado = await prepararApi(page)
     await abrirTelaDoDia(page)
     await expect(secao(page).getByText(VAZIA)).toBeVisible()
@@ -170,7 +174,9 @@ export function testesMovimentacoes() {
     await expect(linhas(page)).toHaveCount(0)
   })
 
-  test('na falha da listagem mantém as linhas e tentar de novo busca outra vez', async ({ page }) => {
+  test('na falha da listagem mantém as linhas e tentar de novo busca outra vez', async ({
+    page,
+  }) => {
     let falhar = false
     const { vendas, saidas } = lancamentosDoCenario2()
     await prepararApi(page, {
@@ -197,7 +203,9 @@ export function testesMovimentacoes() {
     await expect(secao(page).getByRole('alert')).toHaveCount(0)
   })
 
-  test('aba aberta antes do fechamento passa para o dia novo e lista o dia novo', async ({ page }) => {
+  test('aba aberta antes do fechamento passa para o dia novo e lista o dia novo', async ({
+    page,
+  }) => {
     const { vendas, saidas } = lancamentosDoCenario2()
     const estado = await prepararApi(page, {
       dia: criarDia({ totalLancamentos: 5 }),

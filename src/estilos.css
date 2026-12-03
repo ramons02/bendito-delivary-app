@@ -28,7 +28,9 @@ html {
 }
 
 body {
-  background: linear-gradient(180deg, #ffe9c9 0, #fffaf3 380px) no-repeat, #fffaf3;
+  background:
+    linear-gradient(180deg, #ffe9c9 0, #fffaf3 380px) no-repeat,
+    #fffaf3;
   color: var(--creme);
   font-family: 'Nunito', system-ui, sans-serif;
   font-size: 1rem;
@@ -181,7 +183,10 @@ input {
   border: 2px solid transparent;
   font-weight: 800;
   cursor: pointer;
-  transition: transform 0.08s, filter 0.15s, background 0.15s;
+  transition:
+    transform 0.08s,
+    filter 0.15s,
+    background 0.15s;
 }
 
 .botao:hover:not(:disabled) {
@@ -991,9 +996,33 @@ input {
 }
 
 /* Resultado da conferência do caixa, igual ao protótipo. */
-.resultado { text-align: center; padding: 18px; border-radius: var(--raio); display: flex; flex-direction: column; gap: 4px; }
-.resultado.exato { background: rgba(30, 138, 60, 0.1); border: 2px solid var(--verde); color: var(--verde); }
-.resultado.sobra { background: rgba(255, 194, 75, 0.22); border: 2px solid #d79a1c; color: #8a6100; }
-.resultado.falta { background: rgba(216, 48, 45, 0.1); border: 2px solid var(--vermelho-claro); color: #c8201e; }
-.resultado-rotulo { font-weight: 800; font-size: 1.1rem; }
-.resultado-valor { font-size: 2.2rem; }
+.resultado {
+  text-align: center;
+  padding: 18px;
+  border-radius: var(--raio);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.resultado.exato {
+  background: rgba(30, 138, 60, 0.1);
+  border: 2px solid var(--verde);
+  color: var(--verde);
+}
+.resultado.sobra {
+  background: rgba(255, 194, 75, 0.22);
+  border: 2px solid #d79a1c;
+  color: #8a6100;
+}
+.resultado.falta {
+  background: rgba(216, 48, 45, 0.1);
+  border: 2px solid var(--vermelho-claro);
+  color: #c8201e;
+}
+.resultado-rotulo {
+  font-weight: 800;
+  font-size: 1.1rem;
+}
+.resultado-valor {
+  font-size: 2.2rem;
+}

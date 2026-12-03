@@ -41,9 +41,7 @@ describe('diaService', () => {
   })
 
   it('encerra o dia exibido enviando o identificador como texto', async () => {
-    fetch.mockResolvedValue(
-      resposta({ diaEncerrado: { id: 17 }, diaEmAndamento: { id: 18 } })
-    )
+    fetch.mockResolvedValue(resposta({ diaEncerrado: { id: 17 }, diaEmAndamento: { id: 18 } }))
 
     // Desde a HU-008 o encerramento leva os valores da conferência.
     const resultado = await encerrarDia(17, { valorContado: '10.00', valorEsperado: '10.00' })

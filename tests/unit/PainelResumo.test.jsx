@@ -47,7 +47,9 @@ describe('PainelResumo, totais do dia', () => {
     const fusoOriginal = process.env.TZ
     process.env.TZ = 'Pacific/Kiritimati'
     try {
-      render(<PainelResumo resumo={criarResumo({ dataInicio: '2026-12-01', horaInicio: '23:59:59' })} />)
+      render(
+        <PainelResumo resumo={criarResumo({ dataInicio: '2026-12-01', horaInicio: '23:59:59' })} />
+      )
       expect(screen.getByText('Dia em andamento desde 01/12/2026 23:59')).toBeInTheDocument()
     } finally {
       process.env.TZ = fusoOriginal
@@ -66,7 +68,9 @@ describe('PainelResumo, totais do dia', () => {
     expect(normalizar(cartao('Dinheiro em gaveta').textContent)).toContain(
       'Vendas em dinheiro R$ 100,00 menos saídas da gaveta, com sangrias, R$ 45,00'
     )
-    expect(within(cartao('Resultado do dia')).getByText('Entradas menos despesas')).toBeInTheDocument()
+    expect(
+      within(cartao('Resultado do dia')).getByText('Entradas menos despesas')
+    ).toBeInTheDocument()
     expect(
       within(cartao('Despesas')).getByText('Motoboy, insumos e outros gastos')
     ).toBeInTheDocument()

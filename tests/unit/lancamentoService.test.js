@@ -123,8 +123,7 @@ describe('registrarVenda', () => {
       registrarVenda(17, { valor: '10,00', canal: 'IFOOD', formaPagamento: 'PIX' })
     ).rejects.toMatchObject({
       status: 0,
-      message:
-        'Não foi possível falar com o servidor. Verifique a conexão e tente de novo.',
+      message: 'Não foi possível falar com o servidor. Verifique a conexão e tente de novo.',
     })
   })
 })

@@ -21,6 +21,12 @@ jobs:
       - name: Instalar dependências
         run: npm ci
 
+      - name: Conferir a análise estática
+        run: npm run lint
+
+      - name: Conferir a formatação
+        run: npm run format:check
+
       - name: Rodar os testes unitários
         run: npm test
 
