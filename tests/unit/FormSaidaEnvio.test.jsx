@@ -37,10 +37,9 @@ describe('FormSaida, envio', () => {
     expect(await screen.findByText('Saída registrada.')).toBeInTheDocument()
     expect(screen.getByLabelText('Valor da saída')).toHaveValue('')
     expect(screen.getByLabelText('Descrição (opcional)')).toHaveValue('')
-    expect(screen.getByRole('radio', { name: 'Pagamento de Motoboy', exact: true })).toHaveAttribute(
-      'aria-checked',
-      'false'
-    )
+    expect(
+      screen.getByRole('radio', { name: 'Pagamento de Motoboy', exact: true })
+    ).toHaveAttribute('aria-checked', 'false')
     expect(screen.getByRole('radio', { name: 'Conta/PIX', exact: true })).toHaveAttribute(
       'aria-checked',
       'false'
@@ -71,7 +70,9 @@ describe('FormSaida, envio', () => {
   it('reabilita a confirmação depois de uma recusa e de uma falha', async () => {
     const user = userEvent.setup()
     registrarSaida
-      .mockRejectedValueOnce(new ErroApi(400, { message: '[categoria] Categoria da saída inválida.' }))
+      .mockRejectedValueOnce(
+        new ErroApi(400, { message: '[categoria] Categoria da saída inválida.' })
+      )
       .mockRejectedValueOnce(new ErroApi(0, { mensagem: 'Sem conexão.' }))
     render(<FormSaida diaId={17} />)
 

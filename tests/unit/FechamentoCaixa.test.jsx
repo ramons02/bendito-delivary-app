@@ -49,16 +49,19 @@ describe('FechamentoCaixa, fluxo principal', () => {
     ['10', '-1', MENSAGENS_FECHAMENTO.TROCO_INVALIDO, 'troco'],
     ['10', '1,555', MENSAGENS_FECHAMENTO.CASAS, 'troco'],
     ['10', '1000000', MENSAGENS_FECHAMENTO.TROCO_TETO, 'troco'],
-  ])('valida na tela o contado %s e o troco %s sem pedir ao servidor', async (valor, valorTroco, mensagem, campo) => {
-    const user = userEvent.setup()
-    render(<FechamentoCaixa {...props()} />)
-    await conferirCom(user, valor, valorTroco)
-    expect(await screen.findByText(mensagem)).toBeInTheDocument()
-    const alvo = campo === 'contado' ? contado() : troco()
-    expect(alvo).toHaveAttribute('aria-invalid', 'true')
-    expect(contado()).toHaveValue(valor)
-    expect(conferirCaixa).not.toHaveBeenCalled()
-  })
+  ])(
+    'valida na tela o contado %s e o troco %s sem pedir ao servidor',
+    async (valor, valorTroco, mensagem, campo) => {
+      const user = userEvent.setup()
+      render(<FechamentoCaixa {...props()} />)
+      await conferirCom(user, valor, valorTroco)
+      expect(await screen.findByText(mensagem)).toBeInTheDocument()
+      const alvo = campo === 'contado' ? contado() : troco()
+      expect(alvo).toHaveAttribute('aria-invalid', 'true')
+      expect(contado()).toHaveValue(valor)
+      expect(conferirCaixa).not.toHaveBeenCalled()
+    }
+  )
 
   it.each([
     ['SOBRA', '5.00', TEXTOS_FECHAMENTO.SOBRA, 'R$ 5,00'],
@@ -71,21 +74,32 @@ describe('FechamentoCaixa, fluxo principal', () => {
     expect(await screen.findByText(rotulo)).toBeInTheDocument()
     const destaque = document.querySelector('.resultado-valor')
     expect(semNbsp(destaque.textContent)).toBe(valor)
-    expect(semNbsp(screen.getByText(TEXTOS_FECHAMENTO.ESPERADO).nextSibling.textContent)).toBe('R$ 75,00')
-    expect(semNbsp(screen.getByText(TEXTOS_FECHAMENTO.CONTADO).nextSibling.textContent)).toBe('R$ 80,00')
+    expect(semNbsp(screen.getByText(TEXTOS_FECHAMENTO.ESPERADO).nextSibling.textContent)).toBe(
+      'R$ 75,00'
+    )
+    expect(semNbsp(screen.getByText(TEXTOS_FECHAMENTO.CONTADO).nextSibling.textContent)).toBe(
+      'R$ 80,00'
+    )
     expect(conferirCaixa).toHaveBeenCalledWith(17, { valorContado: '80', trocoInicial: '20' })
   })
 
   it('mostra o exato sem valor e o esperado negativo', async () => {
     const user = userEvent.setup()
     conferirCaixa.mockResolvedValue(
-      conferencia({ situacao: 'EXATO', diferenca: '0.00', valorEsperado: '-45.00', valorContado: '0.00' })
+      conferencia({
+        situacao: 'EXATO',
+        diferenca: '0.00',
+        valorEsperado: '-45.00',
+        valorContado: '0.00',
+      })
     )
     render(<FechamentoCaixa {...props()} />)
     await conferirCom(user, '0')
     expect(await screen.findByText(TEXTOS_FECHAMENTO.EXATO)).toBeInTheDocument()
     expect(document.querySelector('.resultado-valor')).toBeNull()
-    expect(semNbsp(screen.getByText(TEXTOS_FECHAMENTO.ESPERADO).nextSibling.textContent)).toBe('-R$ 45,00')
+    expect(semNbsp(screen.getByText(TEXTOS_FECHAMENTO.ESPERADO).nextSibling.textContent)).toBe(
+      '-R$ 45,00'
+    )
     expect(screen.getByText(TEXTOS_FECHAMENTO.AVISO_CONFIRMACAO)).toBeInTheDocument()
   })
 
@@ -121,12 +135,16 @@ describe('FechamentoCaixa, fluxo principal', () => {
     const user = userEvent.setup()
     conferirCaixa.mockResolvedValue(conferencia())
     encerrarDia.mockRejectedValue(
-      new ErroApi(400, { message: '[valorEsperado] Confira o caixa antes de confirmar o fechamento.' })
+      new ErroApi(400, {
+        message: '[valorEsperado] Confira o caixa antes de confirmar o fechamento.',
+      })
     )
     render(<FechamentoCaixa {...props()} />)
     await conferirCom(user, '80', '20')
     await user.click(await screen.findByRole('button', { name: TEXTOS_FECHAMENTO.CONFIRMAR }))
-    expect(await screen.findByText('Confira o caixa antes de confirmar o fechamento.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Confira o caixa antes de confirmar o fechamento.')
+    ).toBeInTheDocument()
     expect(contado()).toHaveValue('80')
   })
 
@@ -180,7 +198,9 @@ describe('FechamentoCaixa, fluxo principal', () => {
     render(<FechamentoCaixa {...props()} />)
     await conferirCom(user, '80', '20')
     await user.click(await screen.findByRole('button', { name: TEXTOS_FECHAMENTO.CONFIRMAR }))
-    expect(await screen.findByText(MENSAGENS_FECHAMENTO.CONFERENCIA_DESATUALIZADA)).toBeInTheDocument()
+    expect(
+      await screen.findByText(MENSAGENS_FECHAMENTO.CONFERENCIA_DESATUALIZADA)
+    ).toBeInTheDocument()
     expect(contado()).toHaveValue('80')
     expect(troco()).toHaveValue('20')
   })

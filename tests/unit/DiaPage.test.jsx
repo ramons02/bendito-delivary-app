@@ -76,7 +76,9 @@ describe('DiaPage, encerramento', () => {
   it('depois do encerramento mostra o dia novo zerado e os formulários disponíveis', async () => {
     const user = userEvent.setup()
     buscarDiaAtual
-      .mockResolvedValueOnce(dia({ totalLancamentos: 2, totalEntradas: '82.50', resultado: '82.50' }))
+      .mockResolvedValueOnce(
+        dia({ totalLancamentos: 2, totalEntradas: '82.50', resultado: '82.50' })
+      )
       .mockResolvedValueOnce(dia({ id: 18, horaInicio: '23:48:12' }))
     encerrarDia.mockResolvedValue({
       diaEncerrado: dia({ estado: 'ENCERRADO', encerradoEm: '2026-12-02T23:48:12-03:00' }),
@@ -172,7 +174,9 @@ describe('DiaPage, encerramento', () => {
   it('erro ao carregar o dia oferece tentar de novo', async () => {
     const user = userEvent.setup()
     buscarDiaAtual
-      .mockRejectedValueOnce(new ErroApi(500, { mensagem: 'Erro interno. Tente novamente em instantes.' }))
+      .mockRejectedValueOnce(
+        new ErroApi(500, { mensagem: 'Erro interno. Tente novamente em instantes.' })
+      )
       .mockResolvedValueOnce(dia())
 
     render(<DiaPage />)

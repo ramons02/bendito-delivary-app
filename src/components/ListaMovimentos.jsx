@@ -18,8 +18,7 @@ function Linha({ item, refLinha, acao }) {
   const detalhe = venda
     ? `${nomeCanal(item.canal)} · ${nomeFormaPagamento(item.formaPagamento)}`
     : `${nomeCategoria(item.categoria)} · ${nomeOrigemRecurso(item.origemRecurso)}`
-  const comTroco =
-    venda && item.formaPagamento === FORMA_DINHEIRO && decimalPositivo(item.troco)
+  const comTroco = venda && item.formaPagamento === FORMA_DINHEIRO && decimalPositivo(item.troco)
 
   return (
     <li
@@ -31,7 +30,9 @@ function Linha({ item, refLinha, acao }) {
       <div className="mov-hora">{horaDoRegistro(item.registradoEm)}</div>
       <div className="mov-corpo">
         <div className="mov-titulo">
-          <span className={`etiqueta ${venda ? 'venda' : 'saida'}`}>{venda ? T.VENDA : T.SAIDA}</span>
+          <span className={`etiqueta ${venda ? 'venda' : 'saida'}`}>
+            {venda ? T.VENDA : T.SAIDA}
+          </span>
           {estornada && <span className="etiqueta estorno">{T.ESTORNADA}</span>}
         </div>
         <div className="mov-detalhe">{detalhe}</div>

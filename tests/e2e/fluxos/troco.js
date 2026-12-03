@@ -111,9 +111,7 @@ export function testesTrocoValidacao() {
     expect(estado.tentativas).toHaveLength(0)
   })
 
-  test('aba aberta antes do fechamento mantém o recebido e grava no dia novo', async ({
-    page,
-  }) => {
+  test('aba aberta antes do fechamento mantém o recebido e grava no dia novo', async ({ page }) => {
     const estado = await prepararApi(page, {
       responderVenda: ({ tentativa, estado: atual }) => {
         if (tentativa.diaId !== Number(atual.dia.id)) {

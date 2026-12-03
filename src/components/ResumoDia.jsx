@@ -6,7 +6,14 @@ import BotaoFecharCaixa from './BotaoFecharCaixa.jsx'
  * vêm do painel de resumo, recebido como filho, e o aviso de dia anterior não
  * bloqueia o registro.
  */
-export default function ResumoDia({ dia, onFechar, mensagem, temLancamentos, botaoFecharRef, children }) {
+export default function ResumoDia({
+  dia,
+  onFechar,
+  mensagem,
+  temLancamentos,
+  botaoFecharRef,
+  children,
+}) {
   const iniciadoAntes = Boolean(dia.iniciadoEmDataAnterior)
   const encerrado = dia.estado === 'ENCERRADO'
   const quantidade = Number(dia.totalLancamentos ?? 0)
@@ -30,8 +37,8 @@ export default function ResumoDia({ dia, onFechar, mensagem, temLancamentos, bot
 
       {iniciadoAntes && (
         <div className="aviso-atencao" role="alert">
-          Este dia começou em {formatarData(dia.dataInicio)} e ainda não foi fechado. Feche o caixa do dia
-          para começar um novo.
+          Este dia começou em {formatarData(dia.dataInicio)} e ainda não foi fechado. Feche o caixa
+          do dia para começar um novo.
         </div>
       )}
 

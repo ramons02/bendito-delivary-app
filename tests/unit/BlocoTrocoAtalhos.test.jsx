@@ -8,7 +8,12 @@ import { TEXTOS_TROCO } from '../../src/constants/venda.js'
 function Bloco({ valorVenda = '32,50' }) {
   const [recebido, setRecebido] = useState('')
   return (
-    <BlocoTroco id="recebido" valorVenda={valorVenda} recebido={recebido} onRecebido={setRecebido} />
+    <BlocoTroco
+      id="recebido"
+      valorVenda={valorVenda}
+      recebido={recebido}
+      onRecebido={setRecebido}
+    />
   )
 }
 

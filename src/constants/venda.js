@@ -58,8 +58,7 @@ export const MENSAGENS_DIA = {
   DIA_NAO_ENCONTRADO: 'Dia não encontrado.',
   DIA_ENCERRADO:
     'Este dia está encerrado e não aceita lançamentos. A tela foi atualizada para o dia em andamento.',
-  DIA_JA_ENCERRADO:
-    'Este dia já foi encerrado. A tela foi atualizada para o dia em andamento.',
+  DIA_JA_ENCERRADO: 'Este dia já foi encerrado. A tela foi atualizada para o dia em andamento.',
   DIA_SEM_MOVIMENTACOES: 'Este dia não tem movimentações e não pode ser encerrado.',
   SEM_DIA_EM_ANDAMENTO: 'Não há dia em andamento para encerrar.',
 }

@@ -53,9 +53,7 @@ export function registrarSaida(diaId, dados) {
  * dia (404) e avisar que a listagem não foi atualizada.
  */
 export async function listar(diaId) {
-  const dados = await requisitar(
-    `/api/v1/dias/${encodeURIComponent(String(diaId))}/lancamentos`
-  )
+  const dados = await requisitar(`/api/v1/dias/${encodeURIComponent(String(diaId))}/lancamentos`)
   return {
     diaId: dados?.diaId ?? null,
     estado: dados?.estado ?? null,

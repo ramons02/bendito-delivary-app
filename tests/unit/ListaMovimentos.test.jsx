@@ -42,7 +42,11 @@ describe('ListaMovimentos', () => {
     vi.stubEnv('TZ', 'Asia/Tokyo')
     render(
       <ListaMovimentos
-        lista={{ diaId: 17, estado: 'EM_ANDAMENTO', itens: [venda({ registradoEm: '2026-12-01T23:59:59-03:00' })] }}
+        lista={{
+          diaId: 17,
+          estado: 'EM_ANDAMENTO',
+          itens: [venda({ registradoEm: '2026-12-01T23:59:59-03:00' })],
+        }}
       />
     )
 
@@ -132,7 +136,9 @@ describe('ListaMovimentos', () => {
     const { rerender } = render(
       <ListaMovimentos lista={listagemDoExemplo()} falhou onTentarDeNovo={() => {}} />
     )
-    expect(screen.getByRole('alert')).toHaveTextContent('Não foi possível atualizar as movimentações.')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Não foi possível atualizar as movimentações.'
+    )
     expect(linhas()).toHaveLength(4)
 
     rerender(<ListaMovimentos lista={listagemVazia()} falhou onTentarDeNovo={() => {}} />)

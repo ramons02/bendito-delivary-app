@@ -55,14 +55,22 @@ describe('diaService, fechamento do caixa', () => {
   })
 
   it.each([
-    [400, { message: '[valorContado] Informe o valor contado na gaveta.' }, 'Informe o valor contado na gaveta.'],
+    [
+      400,
+      { message: '[valorContado] Informe o valor contado na gaveta.' },
+      'Informe o valor contado na gaveta.',
+    ],
     [404, { mensagem: 'Dia não encontrado.' }, 'Dia não encontrado.'],
     [
       422,
       { mensagem: 'Os lançamentos do dia mudaram depois da conferência. Confira o caixa de novo.' },
       'Os lançamentos do dia mudaram depois da conferência. Confira o caixa de novo.',
     ],
-    [500, { mensagem: 'Erro interno. Tente novamente em instantes.' }, 'Erro interno. Tente novamente em instantes.'],
+    [
+      500,
+      { mensagem: 'Erro interno. Tente novamente em instantes.' },
+      'Erro interno. Tente novamente em instantes.',
+    ],
   ])('repassa o status %i e a mensagem da falha', async (status, corpo, mensagem) => {
     fetch.mockResolvedValue(resposta(corpo, { ok: false, status }))
     const falha = await conferirCaixa(17, { valorContado: '1' }).catch((e) => e)

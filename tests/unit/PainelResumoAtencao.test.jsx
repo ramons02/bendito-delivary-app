@@ -57,9 +57,7 @@ describe('PainelResumo, destaques de valor negativo', () => {
   })
 
   it('destaca o resultado negativo com o texto de atenção', () => {
-    render(
-      <PainelResumo resumo={criarResumo({ resultado: '-20.00', resultadoNegativo: true })} />
-    )
+    render(<PainelResumo resumo={criarResumo({ resultado: '-20.00', resultadoNegativo: true })} />)
 
     expect(cartao('Resultado do dia')).toHaveClass('kpi-alerta')
     expect(cartao('Resultado do dia')).toHaveTextContent(RESULTADO)

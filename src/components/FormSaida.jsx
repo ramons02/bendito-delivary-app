@@ -151,7 +151,11 @@ export default function FormSaida({ diaId, onRegistrar, onAtualizarDia, desabili
         rotulo="Origem do recurso"
         opcoes={ORIGENS_RECURSO}
         valor={origemEfetiva}
-        travadas={sangria ? ORIGENS_RECURSO.filter((o) => o.codigo !== ORIGEM_GAVETA).map((o) => o.codigo) : []}
+        travadas={
+          sangria
+            ? ORIGENS_RECURSO.filter((o) => o.codigo !== ORIGEM_GAVETA).map((o) => o.codigo)
+            : []
+        }
         onChange={(novo) => {
           setOrigemRecurso(novo)
           limparErro('origemRecurso')

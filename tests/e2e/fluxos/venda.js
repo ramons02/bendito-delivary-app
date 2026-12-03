@@ -127,7 +127,11 @@ export function testesVendaSequencia() {
     await expect(page.getByLabel('Valor da venda')).toHaveValue('')
     await expect(page.getByLabel('Valor da venda')).toBeFocused()
 
-    await preencherVenda(page, { valor: '12,50', canal: 'Telefone', formaPagamento: 'Cartão de Débito' })
+    await preencherVenda(page, {
+      valor: '12,50',
+      canal: 'Telefone',
+      formaPagamento: 'Cartão de Débito',
+    })
     await confirmarVenda(page)
     await expect(page.getByText('2 lançamentos no dia')).toBeVisible()
     await expect(page.getByText('R$ 32,50').first()).toBeVisible()

@@ -72,9 +72,7 @@ describe('FormSaida, validação e recusas', () => {
 
   it('o 400 de origem mostra a mensagem junto da origem e mantém o digitado', async () => {
     const user = userEvent.setup()
-    registrarSaida.mockRejectedValue(
-      erroDeCampo('origemRecurso', 'Origem do recurso inválida.')
-    )
+    registrarSaida.mockRejectedValue(erroDeCampo('origemRecurso', 'Origem do recurso inválida.'))
     render(<FormSaida diaId={17} />)
 
     await preencherSaida(user)

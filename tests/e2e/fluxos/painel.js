@@ -182,7 +182,11 @@ export function testesPainelAtualizacao() {
     expect(pedidosDepoisDaVenda).toBeGreaterThan(pedidosNaAbertura)
 
     await abrirNovaSaida(page)
-    await preencherSaida(page, { valor: '25,00', categoria: 'Compra de Insumos', origem: 'Conta/PIX' })
+    await preencherSaida(page, {
+      valor: '25,00',
+      categoria: 'Compra de Insumos',
+      origem: 'Conta/PIX',
+    })
     await confirmarSaida(page)
     await esperarValor(page, 'Despesas', 'R$ 25,00')
     await esperarValor(page, 'Resultado do dia', 'R$ 55,00')

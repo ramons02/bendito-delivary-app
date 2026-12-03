@@ -131,10 +131,20 @@ describe('PainelResumo, atualização depois dos lançamentos', () => {
 
   it('pede o resumo de novo depois de um estorno confirmado', async () => {
     const user = userEvent.setup()
-    const original = venda({ id: 4822, valor: '40.00', formaPagamento: 'PIX', valorRecebido: null, troco: null })
+    const original = venda({
+      id: 4822,
+      valor: '40.00',
+      formaPagamento: 'PIX',
+      valorRecebido: null,
+      troco: null,
+    })
     listar.mockResolvedValueOnce({ diaId: 17, estado: 'EM_ANDAMENTO', itens: [original] })
     obterResumo.mockResolvedValueOnce(criarResumo({ totalEntradas: '40.00', resultado: '40.00' }))
-    estornar.mockResolvedValueOnce({ ...original, estornado: true, estornadoEm: '2026-12-02T12:41:17-03:00' })
+    estornar.mockResolvedValueOnce({
+      ...original,
+      estornado: true,
+      estornadoEm: '2026-12-02T12:41:17-03:00',
+    })
     await abrirTela()
     await esperarValor('Total de entradas', 'R$ 40,00')
 
@@ -279,7 +289,10 @@ describe('PainelResumo, troca do dia exibido', () => {
     await registrarUmaVenda(user)
 
     // Enquanto o resumo do dia novo não chega, nenhum valor do dia anterior.
-    expect(await screen.findByText('Carregando os totais do dia.')).toHaveAttribute('role', 'status')
+    expect(await screen.findByText('Carregando os totais do dia.')).toHaveAttribute(
+      'role',
+      'status'
+    )
     expect(screen.queryByText('R$ 55,00')).not.toBeInTheDocument()
 
     await act(async () => {
@@ -311,7 +324,9 @@ describe('PainelResumo, troca do dia exibido', () => {
       .mockResolvedValueOnce(dia())
       .mockResolvedValueOnce(dia({ id: 18, horaInicio: '23:48:12' }))
       .mockResolvedValue(dia({ id: 19 }))
-    obterResumo.mockRejectedValue(new ErroApi(404, { sucesso: false, mensagem: 'Dia não encontrado.' }))
+    obterResumo.mockRejectedValue(
+      new ErroApi(404, { sucesso: false, mensagem: 'Dia não encontrado.' })
+    )
 
     render(<DiaPage />)
 
@@ -323,7 +338,9 @@ describe('PainelResumo, troca do dia exibido', () => {
   })
 
   it('no 404 com o mesmo dia de volta não recarrega de novo', async () => {
-    obterResumo.mockRejectedValue(new ErroApi(404, { sucesso: false, mensagem: 'Dia não encontrado.' }))
+    obterResumo.mockRejectedValue(
+      new ErroApi(404, { sucesso: false, mensagem: 'Dia não encontrado.' })
+    )
 
     render(<DiaPage />)
 
