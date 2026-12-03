@@ -503,3 +503,140 @@ export function testesHistoricoFiltro({ celular = false } = {}) {
     expect(ultimoPedido(estado)).toEqual({})
   })
 }
+
+/** Atalho de período pelo nome. */
+function atalho(page, nome) {
+  return page.getByRole('group', { name: 'Atalhos de período' }).getByRole('button', { name: nome })
+}
+
+async function conferirDatas(page, de, ate) {
+  await expect(page.getByLabel('De', { exact: true })).toHaveValue(de)
+  await expect(page.getByLabel('Até', { exact: true })).toHaveValue(ate)
+}
+
+/**
+ * Atalhos de período (HU-009, cenários 16 e 17 do guia rápido), com o
+ * navegador em outra data e em outro fuso, para provar que as datas partem do
+ * `hoje` do servidor.
+ */
+export function testesHistoricoAtalhos({ celular = false } = {}) {
+  test.describe('com o dispositivo em outra data e fuso', () => {
+    test.use({ timezoneId: 'Pacific/Kiritimati' })
+
+    test.beforeEach(async ({ page }) => {
+      await page.clock.setFixedTime(new Date('2030-07-15T10:00:00Z'))
+    })
+
+    test('cada atalho preenche as datas a partir do hoje do servidor', async ({ page }) => {
+      const estado = await prepararApi(page, {
+        dia: criarDia({ id: 18 }),
+        encerrados: MASSA_PADRAO,
+        hoje: '2026-12-01',
+      })
+      await abrirHistoricoCarregado(page)
+
+      await atalho(page, 'Últimos 7 dias').click()
+      await conferirDatas(page, '2026-11-25', '2026-12-01')
+      await expect(await datasDasLinhas(page)).toHaveText([
+        '30/11/2026',
+        '29/11/2026',
+        '28/11/2026',
+      ])
+      expect(ultimoPedido(estado)).toEqual({ dataInicial: '2026-11-25', dataFinal: '2026-12-01' })
+      await conferirTotais(page, TOTAIS_PERIODO, [
+        ['Dias', '3'],
+        ['Entradas', 'R$ 1.522,50'],
+        ['Despesas', 'R$ 335,50'],
+        ['Sangrias', 'R$ 50,00'],
+        ['Resultado', 'R$ 1.187,00'],
+      ])
+
+      await atalho(page, 'Este mês').click()
+      await conferirDatas(page, '2026-12-01', '2026-12-31')
+      await expect(page.getByText('Não há dias encerrados no período escolhido.')).toBeVisible()
+      await conferirTotais(page, TOTAIS_PERIODO, TOTAIS_ZERADOS)
+
+      await atalho(page, 'Tudo').click()
+      await conferirDatas(page, '', '')
+      await expect(linhasDoHistorico(page)).toHaveCount(4)
+      await conferirTotais(page, TOTAIS_TUDO, TOTAIS_DA_MASSA)
+      expect(ultimoPedido(estado)).toEqual({})
+
+      if (celular) {
+        for (const nome of ['Últimos 7 dias', 'Este mês', 'Tudo']) {
+          await cabeNaTela(page, atalho(page, nome))
+        }
+      }
+      await semRolagemHorizontal(page)
+    })
+
+    test('encontra o dia 16 em até três ações a partir da aba de histórico', async ({ page }) => {
+      await prepararApi(page, { dia: criarDia({ id: 18 }), encerrados: MASSA_PADRAO })
+      await abrirHistoricoCarregado(page)
+
+      await atalho(page, 'Últimos 7 dias').click()
+
+      const linha = linhasDoHistorico(page).filter({ hasText: '29/11/2026' })
+      await expect(linha).toBeVisible()
+      await expect(linha).toContainText('Falta de R$ 3,00')
+    })
+
+    for (const [hoje, nome, de, ate] of [
+      ['2026-03-03', 'Últimos 7 dias', '2026-02-25', '2026-03-03'],
+      ['2024-02-10', 'Este mês', '2024-02-01', '2024-02-29'],
+      ['2027-01-04', 'Últimos 7 dias', '2026-12-29', '2027-01-04'],
+    ]) {
+      test(`com hoje ${hoje}, ${nome} vai de ${de} a ${ate}`, async ({ page }) => {
+        const estado = await prepararApi(page, {
+          dia: criarDia({ id: 18 }),
+          encerrados: MASSA_PADRAO,
+          hoje,
+        })
+        await abrirHistoricoCarregado(page)
+
+        await atalho(page, nome).click()
+
+        await conferirDatas(page, de, ate)
+        await expect(page.getByText(CARREGANDO)).toHaveCount(0)
+        expect(ultimoPedido(estado)).toEqual({ dataInicial: de, dataFinal: ate })
+      })
+    }
+  })
+
+  test('antes da primeira resposta só Tudo fica habilitado', async ({ page }) => {
+    const primeira = portao()
+    await prepararApi(page, {
+      dia: criarDia({ id: 18 }),
+      encerrados: MASSA_PADRAO,
+      responderHistorico: async () => {
+        await primeira.aberto
+        return undefined
+      },
+    })
+    await abrirHistorico(page)
+
+    await expect(page.getByText(CARREGANDO)).toBeVisible()
+    await expect(atalho(page, 'Últimos 7 dias')).toBeDisabled()
+    await expect(atalho(page, 'Este mês')).toBeDisabled()
+    await expect(atalho(page, 'Tudo')).toBeEnabled()
+
+    primeira.liberar()
+    await expect(linhasDoHistorico(page)).toHaveCount(4)
+    await expect(atalho(page, 'Últimos 7 dias')).toBeEnabled()
+    await expect(atalho(page, 'Este mês')).toBeEnabled()
+  })
+
+  test('quando a primeira resposta falha só Tudo fica habilitado', async ({ page }) => {
+    await prepararApi(page, {
+      dia: criarDia({ id: 18 }),
+      encerrados: MASSA_PADRAO,
+      responderHistorico: async () => falhaSimulada(500),
+    })
+    await abrirHistorico(page)
+
+    await expect(page.getByRole('alert')).toHaveText(FALHA)
+    await expect(atalho(page, 'Últimos 7 dias')).toBeDisabled()
+    await expect(atalho(page, 'Este mês')).toBeDisabled()
+    await expect(atalho(page, 'Tudo')).toBeEnabled()
+  })
+}
