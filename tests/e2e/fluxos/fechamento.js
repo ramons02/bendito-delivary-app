@@ -110,7 +110,7 @@ export function testesHistorico() {
     const tabela = page.getByRole('table')
     await expect(tabela).toBeVisible()
     const linha = tabela.getByRole('row').nth(1)
-    await expect(linha.getByRole('cell')).toHaveText([
+    await expect(linha.locator('td:not(.acao)')).toHaveText([
       '01/12/2026',
       '07:50',
       '22:10',
@@ -124,7 +124,8 @@ export function testesHistorico() {
     await expect(page.getByRole('region', { name: 'Totais de todo o histórico' })).toContainText(
       'R$ 10,00'
     )
-    await expect(tabela.getByRole('button')).toHaveCount(0)
+    // O único botão da linha é Ver detalhes, que só abre a consulta (HU-010).
+    await expect(tabela.getByRole('button')).toHaveText(['Ver detalhes'])
   })
 
   test('sem dias encerrados mostra a mensagem própria', async ({ page }) => {

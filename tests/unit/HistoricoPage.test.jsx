@@ -90,7 +90,12 @@ describe('HistoricoPage', () => {
     render(<HistoricoPage />)
     const tabela = await screen.findByRole('table')
 
-    expect(within(tabela).queryByRole('button')).toBeNull()
+    // O único botão da linha é Ver detalhes, que só abre a consulta (HU-010).
+    expect(
+      within(tabela)
+        .queryAllByRole('button')
+        .map((botao) => botao.textContent)
+    ).toEqual(['Ver detalhes'])
     expect(screen.queryByRole('textbox')).toBeNull()
   })
 

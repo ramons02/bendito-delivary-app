@@ -103,10 +103,10 @@ export async function conferirTotais(page, titulo, valores) {
   expect(lidos).toEqual(valores)
 }
 
-/** Textos das células de uma linha, com o NBSP normalizado. */
+/** Textos das células de dados de uma linha, sem a do Ver detalhes, com o NBSP normalizado. */
 export async function celulasDaLinha(linha) {
   return linha
-    .locator('td')
+    .locator('td:not(.acao)')
     .evaluateAll((celulas) => celulas.map((c) => c.textContent.replace(/ /g, ' ')))
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import DetalheFechamento from '../components/DetalheFechamento.jsx'
 import FiltroPeriodo from '../components/FiltroPeriodo.jsx'
 import TabelaHistorico from '../components/TabelaHistorico.jsx'
 import TotaisPeriodo from '../components/TotaisPeriodo.jsx'
@@ -17,6 +18,10 @@ const FILTRO_VAZIO = { dataInicial: '', dataFinal: '' }
  * filtro. O filtro vive só nesta página: ao trocar de aba ele é descartado e,
  * ao voltar, a lista é pedida de novo sem filtro. Os atalhos usam o `hoje`
  * da resposta mais recente, nunca o relógio do dispositivo.
+ *
+ * `Ver detalhes` abre o detalhe do dia por cima da página, que continua
+ * montada: o filtro, os totais, a lista e a rolagem ficam como estavam, sem
+ * novo pedido do histórico. Ao fechar, o foco volta ao botão de origem.
  */
 export default function HistoricoPage() {
   const [filtro, setFiltro] = useState(FILTRO_VAZIO)
@@ -26,6 +31,25 @@ export default function HistoricoPage() {
   const [falhou, setFalhou] = useState(false)
   const [hoje, setHoje] = useState('')
   const ultimoPedido = useRef(0)
+  const [diaAberto, setDiaAberto] = useState(null)
+  const origemDoDetalhe = useRef(null)
+  const devolverFoco = useRef(false)
+
+  useEffect(() => {
+    if (diaAberto !== null || !devolverFoco.current) return
+    devolverFoco.current = false
+    origemDoDetalhe.current?.focus({ preventScroll: true })
+  }, [diaAberto])
+
+  const abrirDetalhe = (dia, botao) => {
+    origemDoDetalhe.current = botao
+    setDiaAberto(dia.id)
+  }
+
+  const fecharDetalhe = () => {
+    devolverFoco.current = true
+    setDiaAberto(null)
+  }
 
   useEffect(() => {
     const numero = ultimoPedido.current + 1
@@ -99,8 +123,16 @@ export default function HistoricoPage() {
             titulo={temData ? TEXTOS_HISTORICO.TOTAIS_PERIODO : TEXTOS_HISTORICO.TOTAIS_TUDO}
             totais={dados.totais}
           />
-          <TabelaHistorico itens={itens} mensagemVazia={mensagemVazia} />
+          <TabelaHistorico
+            itens={itens}
+            mensagemVazia={mensagemVazia}
+            onVerDetalhes={abrirDetalhe}
+          />
         </>
+      )}
+
+      {diaAberto !== null && (
+        <DetalheFechamento key={diaAberto} diaId={diaAberto} onFechar={fecharDetalhe} />
       )}
     </section>
   )
