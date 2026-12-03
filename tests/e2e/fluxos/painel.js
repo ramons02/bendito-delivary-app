@@ -182,7 +182,11 @@ export function testesPainelAtualizacao() {
     expect(pedidosDepoisDaVenda).toBeGreaterThan(pedidosNaAbertura)
 
     await abrirNovaSaida(page)
-    await preencherSaida(page, { valor: '25,00', categoria: 'Compra de Insumos', origem: 'Conta/PIX' })
+    await preencherSaida(page, {
+      valor: '25,00',
+      categoria: 'Compra de Insumos',
+      origem: 'Conta/PIX',
+    })
     await confirmarSaida(page)
     await esperarValor(page, 'Despesas', 'R$ 25,00')
     await esperarValor(page, 'Resultado do dia', 'R$ 55,00')
@@ -199,7 +203,7 @@ export function testesPainelAtualizacao() {
     const pedidosAntes = estado.pedidosResumo.length
 
     await page.getByRole('button', { name: 'Histórico' }).click()
-    await expect(page.getByText('Nenhum dia encerrado até agora.')).toBeVisible()
+    await expect(page.getByText('O histórico ainda está vazio.')).toBeVisible()
     expect(estado.pedidosResumo).toHaveLength(pedidosAntes)
     await page.getByRole('button', { name: 'Vendas do dia' }).click()
 

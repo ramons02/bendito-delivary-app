@@ -59,7 +59,11 @@ function testeTopoHoje() {
 function testeTopoDataAnterior() {
   test('dia iniciado em data anterior mostra a data real no título', async ({ page }) => {
     await prepararApi(page, {
-      dia: criarDia({ dataInicio: '2026-12-01', horaInicio: '18:02:00', iniciadoEmDataAnterior: true }),
+      dia: criarDia({
+        dataInicio: '2026-12-01',
+        horaInicio: '18:02:00',
+        iniciadoEmDataAnterior: true,
+      }),
     })
     await abrirTelaDoDia(page)
 

@@ -98,7 +98,9 @@ export default function PainelResumo({ resumo, falhou = false, tentando = false,
           <strong className={`kpi-valor ${resultadoNegativo ? 'negativo' : 'positivo'}`}>
             {formatarMoedaTexto(resumo.resultado)}
           </strong>
-          {resultadoNegativo && <span className="kpi-aviso">{TEXTOS_PAINEL.RESULTADO_NEGATIVO}</span>}
+          {resultadoNegativo && (
+            <span className="kpi-aviso">{TEXTOS_PAINEL.RESULTADO_NEGATIVO}</span>
+          )}
           <span className="kpi-nota">{TEXTOS_PAINEL.NOTA_RESULTADO}</span>
         </div>
       </div>

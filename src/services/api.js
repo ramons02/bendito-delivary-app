@@ -7,8 +7,7 @@ const ENDERECO_API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
  */
 export class ErroApi extends Error {
   constructor(status, corpo) {
-    const mensagem =
-      corpo?.mensagem ?? corpo?.message ?? 'Não foi possível concluir a operação.'
+    const mensagem = corpo?.mensagem ?? corpo?.message ?? 'Não foi possível concluir a operação.'
     super(mensagem)
     this.name = 'ErroApi'
     this.status = status
@@ -37,8 +36,7 @@ export async function requisitar(caminho, { metodo = 'GET', corpo } = {}) {
     })
   } catch {
     throw new ErroApi(0, {
-      mensagem:
-        'Não foi possível falar com o servidor. Verifique a conexão e tente de novo.',
+      mensagem: 'Não foi possível falar com o servidor. Verifique a conexão e tente de novo.',
     })
   }
 

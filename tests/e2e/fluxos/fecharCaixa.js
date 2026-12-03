@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { abrirTelaDoDia, confirmarVenda, criarDia, prepararApi, preencherVenda } from '../apoio.js'
-import { contarCaixa, fecharCaixa, janelaDeFechamento } from '../apoio/fechamento.js'
+import { contarCaixa, fecharCaixa } from '../apoio/fechamento.js'
 
-const DESATUALIZADA = 'Os lançamentos do dia mudaram depois da conferência. Confira o caixa de novo.'
+const DESATUALIZADA =
+  'Os lançamentos do dia mudaram depois da conferência. Confira o caixa de novo.'
 const JA_ENCERRADO = 'Este dia já foi encerrado. A tela foi atualizada para o dia em andamento.'
 const FALHA_CONFERIR = 'Não foi possível conferir o caixa. Tente de novo.'
 const FALHA_FECHAR = 'Não foi possível fechar o caixa. Tente de novo.'
@@ -18,11 +19,20 @@ function diaDoExemplo(diaId = 17) {
   return {
     dia: criarDia({ id: diaId, totalLancamentos: 3 }),
     vendas: [
-      { id: 4800, diaId, valor: '100.00', canal: 'WHATSAPP_BALCAO', formaPagamento: 'DINHEIRO',
-        valorRecebido: '100.00', troco: '0.00' },
+      {
+        id: 4800,
+        diaId,
+        valor: '100.00',
+        canal: 'WHATSAPP_BALCAO',
+        formaPagamento: 'DINHEIRO',
+        valorRecebido: '100.00',
+        troco: '0.00',
+      },
       { id: 4801, diaId, valor: '30.00', canal: 'IFOOD', formaPagamento: 'PIX' },
     ],
-    saidas: [{ id: 9800, diaId, valor: '45.00', categoria: 'COMPRA_INSUMOS', origemRecurso: 'GAVETA' }],
+    saidas: [
+      { id: 9800, diaId, valor: '45.00', categoria: 'COMPRA_INSUMOS', origemRecurso: 'GAVETA' },
+    ],
   }
 }
 
@@ -51,18 +61,28 @@ export function testesFecharCaixa() {
 
     const janela = await contarCaixa(page)
     await expect(janela.getByLabel('Dinheiro contado na gaveta')).toBeFocused()
-    await expect(janela.getByLabel('Dinheiro contado na gaveta')).toHaveAttribute('inputmode', 'decimal')
-    await expect(janela.getByLabel('Troco que já estava na gaveta antes das vendas (opcional)'))
-      .toHaveAttribute('inputmode', 'decimal')
+    await expect(janela.getByLabel('Dinheiro contado na gaveta')).toHaveAttribute(
+      'inputmode',
+      'decimal'
+    )
+    await expect(
+      janela.getByLabel('Troco que já estava na gaveta antes das vendas (opcional)')
+    ).toHaveAttribute('inputmode', 'decimal')
     await expect(janela.getByText('Esperado em gaveta')).toHaveCount(0)
     await expect(janela.getByText('R$ 55,00')).toHaveCount(0)
 
     await janela.getByLabel('Dinheiro contado na gaveta').fill('80,00')
-    await janela.getByLabel('Troco que já estava na gaveta antes das vendas (opcional)').fill('20,00')
+    await janela
+      .getByLabel('Troco que já estava na gaveta antes das vendas (opcional)')
+      .fill('20,00')
     await conferir(janela)
 
-    await esperarResultado(janela, { rotulo: 'Sobra de caixa', valor: 'R$ 5,00', esperado: 'R$ 75,00',
-      contado: 'R$ 80,00' })
+    await esperarResultado(janela, {
+      rotulo: 'Sobra de caixa',
+      valor: 'R$ 5,00',
+      esperado: 'R$ 75,00',
+      contado: 'R$ 80,00',
+    })
   })
 
   test('falta, exato, troco em branco e contado zero', async ({ page }) => {
@@ -71,23 +91,36 @@ export function testesFecharCaixa() {
 
     let janela = await contarCaixa(page, { contado: '70,00', troco: '20,00' })
     await conferir(janela)
-    await esperarResultado(janela, { rotulo: 'Falta de caixa', valor: 'R$ 5,00', esperado: 'R$ 75,00',
-      contado: 'R$ 70,00' })
+    await esperarResultado(janela, {
+      rotulo: 'Falta de caixa',
+      valor: 'R$ 5,00',
+      esperado: 'R$ 75,00',
+      contado: 'R$ 70,00',
+    })
     await janela.getByRole('button', { name: 'Cancelar' }).click()
 
     janela = await contarCaixa(page, { contado: '55,00' })
     await conferir(janela)
-    await esperarResultado(janela, { rotulo: 'Caixa batendo certinho', esperado: 'R$ 55,00',
-      contado: 'R$ 55,00' })
+    await esperarResultado(janela, {
+      rotulo: 'Caixa batendo certinho',
+      esperado: 'R$ 55,00',
+      contado: 'R$ 55,00',
+    })
     await janela.getByRole('button', { name: 'Cancelar' }).click()
 
     janela = await contarCaixa(page, { contado: '0' })
     await conferir(janela)
-    await esperarResultado(janela, { rotulo: 'Falta de caixa', valor: 'R$ 55,00', esperado: 'R$ 55,00',
-      contado: 'R$ 0,00' })
+    await esperarResultado(janela, {
+      rotulo: 'Falta de caixa',
+      valor: 'R$ 55,00',
+      esperado: 'R$ 55,00',
+      contado: 'R$ 0,00',
+    })
   })
 
-  test('confirmar grava os valores e o novo dia começa vazio com o painel do novo dia', async ({ page }) => {
+  test('confirmar grava os valores e o novo dia começa vazio com o painel do novo dia', async ({
+    page,
+  }) => {
     const estado = await prepararApi(page, diaDoExemplo())
     await abrirTelaDoDia(page)
 
@@ -99,24 +132,52 @@ export function testesFecharCaixa() {
     await expect(page.getByRole('button', { name: 'Fechar o caixa do dia' })).toBeDisabled()
     await expect.poll(() => estado.pedidosResumo.at(-1)).toBe('18')
     const encerrado = estado.encerrados[0]
-    expect(encerrado).toMatchObject({ id: 17, trocoInicial: '20.00', valorEsperado: '75.00',
-      valorContado: '80.00', diferenca: '5.00', situacao: 'SOBRA' })
+    expect(encerrado).toMatchObject({
+      id: 17,
+      trocoInicial: '20.00',
+      valorEsperado: '75.00',
+      valorContado: '80.00',
+      diferenca: '5.00',
+      situacao: 'SOBRA',
+    })
   })
 
   test('venda em dinheiro estornada fica fora e o esperado negativo dá sobra', async ({ page }) => {
     const dados = {
       dia: criarDia({ totalLancamentos: 2 }),
-      vendas: [{ id: 4800, diaId: 17, valor: '45.00', canal: 'WHATSAPP_BALCAO', formaPagamento: 'DINHEIRO',
-        valorRecebido: '45.00', troco: '0.00', estornadoEm: '2026-12-02T11:45:00-03:00' }],
-      saidas: [{ id: 9800, diaId: 17, valor: '45.00', categoria: 'COMPRA_INSUMOS', origemRecurso: 'GAVETA' }],
+      vendas: [
+        {
+          id: 4800,
+          diaId: 17,
+          valor: '45.00',
+          canal: 'WHATSAPP_BALCAO',
+          formaPagamento: 'DINHEIRO',
+          valorRecebido: '45.00',
+          troco: '0.00',
+          estornadoEm: '2026-12-02T11:45:00-03:00',
+        },
+      ],
+      saidas: [
+        {
+          id: 9800,
+          diaId: 17,
+          valor: '45.00',
+          categoria: 'COMPRA_INSUMOS',
+          origemRecurso: 'GAVETA',
+        },
+      ],
     }
     const estado = await prepararApi(page, dados)
     await abrirTelaDoDia(page)
 
     const janela = await contarCaixa(page, { contado: '0' })
     await conferir(janela)
-    await esperarResultado(janela, { rotulo: 'Sobra de caixa', valor: 'R$ 45,00', esperado: '-R$ 45,00',
-      contado: 'R$ 0,00' })
+    await esperarResultado(janela, {
+      rotulo: 'Sobra de caixa',
+      valor: 'R$ 45,00',
+      esperado: '-R$ 45,00',
+      contado: 'R$ 0,00',
+    })
     await janela.getByRole('button', { name: 'Confirmar fechamento' }).click()
     await expect(page.getByText('Caixa encerrado. O novo dia já está em andamento.')).toBeVisible()
     expect(estado.encerrados[0]).toMatchObject({ valorEsperado: '-45.00', diferenca: '45.00' })
@@ -139,11 +200,15 @@ export function testesRecusasFechamento() {
     await janela.getByLabel('Troco que já estava na gaveta antes das vendas (opcional)').fill('-1')
     await conferir(janela)
     await expect(janela.getByText('Informe um valor válido ou deixe em branco.')).toBeVisible()
-    await expect(janela.getByLabel('Troco que já estava na gaveta antes das vendas (opcional)')).toHaveValue('-1')
+    await expect(
+      janela.getByLabel('Troco que já estava na gaveta antes das vendas (opcional)')
+    ).toHaveValue('-1')
     expect(estado.conferencias).toHaveLength(0)
   })
 
-  test('venda em dinheiro em outra aba depois da conferência desatualiza e volta à contagem', async ({ page }) => {
+  test('venda em dinheiro em outra aba depois da conferência desatualiza e volta à contagem', async ({
+    page,
+  }) => {
     const estado = await prepararApi(page, diaDoExemplo())
     await abrirTelaDoDia(page)
     const janela = await contarCaixa(page, { contado: '55,00' })
@@ -158,8 +223,12 @@ export function testesRecusasFechamento() {
     expect(estado.encerrados).toHaveLength(0)
 
     await conferir(janela)
-    await esperarResultado(janela, { rotulo: 'Falta de caixa', valor: 'R$ 10,00', esperado: 'R$ 65,00',
-      contado: 'R$ 55,00' })
+    await esperarResultado(janela, {
+      rotulo: 'Falta de caixa',
+      valor: 'R$ 10,00',
+      esperado: 'R$ 65,00',
+      contado: 'R$ 55,00',
+    })
   })
 
   test('aba desatualizada: a janela fecha e a tela vai ao novo dia', async ({ page }) => {
@@ -200,7 +269,9 @@ export function testesRecusasFechamento() {
     await expect(page.getByText('Dia em andamento desde 02/12/2026 23:48')).toBeVisible()
   })
 
-  test('abrir o fechamento fecha a confirmação de estorno aberta, sem estornar', async ({ page }) => {
+  test('abrir o fechamento fecha a confirmação de estorno aberta, sem estornar', async ({
+    page,
+  }) => {
     const estado = await prepararApi(page, diaDoExemplo())
     await abrirTelaDoDia(page)
     const secao = page.getByRole('region', { name: 'Movimentações do dia' })
@@ -245,7 +316,9 @@ export function testesRecusasFechamento() {
     await expect(page.getByText('Caixa encerrado. O novo dia já está em andamento.')).toBeVisible()
   })
 
-  test('confirmação gravada com a resposta perdida leva ao novo dia na segunda tentativa', async ({ page }) => {
+  test('confirmação gravada com a resposta perdida leva ao novo dia na segunda tentativa', async ({
+    page,
+  }) => {
     let perder = true
     const estado = await prepararApi(page, {
       ...diaDoExemplo(),

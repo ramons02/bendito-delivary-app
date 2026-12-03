@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { MENSAGENS_FECHAMENTO, TETO_FECHAMENTO, TEXTOS_FECHAMENTO } from '../constants/fechamento.js'
+import {
+  MENSAGENS_FECHAMENTO,
+  TETO_FECHAMENTO,
+  TEXTOS_FECHAMENTO,
+} from '../constants/fechamento.js'
 import { MENSAGENS_DIA } from '../constants/venda.js'
 import { valorParaApi } from '../utils/valor.js'
 import { conferirCaixa, encerrarDia } from '../services/diaService.js'
@@ -208,7 +212,9 @@ export default function FechamentoCaixa({ diaId, onCancelar, onEncerrado, onDiaT
                 {situacao === 'FALTA' && TEXTOS_FECHAMENTO.FALTA}
               </span>
               {situacao !== 'EXATO' && (
-                <strong className="resultado-valor">{formatarMoedaTexto(absoluto(conferencia.diferenca))}</strong>
+                <strong className="resultado-valor">
+                  {formatarMoedaTexto(absoluto(conferencia.diferenca))}
+                </strong>
               )}
             </div>
             <dl className="lista-def">
@@ -228,13 +234,28 @@ export default function FechamentoCaixa({ diaId, onCancelar, onEncerrado, onDiaT
               </p>
             )}
             <div className="acoes">
-              <button type="button" className="botao botao-contorno" onClick={recontar} disabled={enviando}>
+              <button
+                type="button"
+                className="botao botao-contorno"
+                onClick={recontar}
+                disabled={enviando}
+              >
                 {TEXTOS_FECHAMENTO.RECONTAR}
               </button>
-              <button type="button" className="botao botao-contorno" onClick={onCancelar} disabled={enviando}>
+              <button
+                type="button"
+                className="botao botao-contorno"
+                onClick={onCancelar}
+                disabled={enviando}
+              >
                 {TEXTOS_FECHAMENTO.CANCELAR}
               </button>
-              <button type="button" className="botao botao-perigo" onClick={confirmar} disabled={enviando}>
+              <button
+                type="button"
+                className="botao botao-perigo"
+                onClick={confirmar}
+                disabled={enviando}
+              >
                 {TEXTOS_FECHAMENTO.CONFIRMAR}
               </button>
             </div>

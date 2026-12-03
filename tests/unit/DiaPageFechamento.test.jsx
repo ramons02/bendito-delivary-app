@@ -133,13 +133,19 @@ describe('DiaPage, janela de fechamento', () => {
     listar.mockImplementation(async () => listagemDoExemplo())
     render(<DiaPage />)
     const secao = await screen.findByRole('region', { name: 'Movimentações do dia' })
-    await waitFor(() => expect(within(secao).getAllByRole('button', { name: 'Estornar' }).length).toBeGreaterThan(0))
+    await waitFor(() =>
+      expect(within(secao).getAllByRole('button', { name: 'Estornar' }).length).toBeGreaterThan(0)
+    )
     await user.click(within(secao).getAllByRole('button', { name: 'Estornar' })[0])
-    expect(within(secao).getByRole('button', { name: TEXTOS_MOVIMENTACOES.CONFIRMAR_ESTORNO })).toBeInTheDocument()
+    expect(
+      within(secao).getByRole('button', { name: TEXTOS_MOVIMENTACOES.CONFIRMAR_ESTORNO })
+    ).toBeInTheDocument()
 
     await user.click(botaoFechar())
 
-    expect(within(secao).queryByRole('button', { name: TEXTOS_MOVIMENTACOES.CONFIRMAR_ESTORNO })).toBeNull()
+    expect(
+      within(secao).queryByRole('button', { name: TEXTOS_MOVIMENTACOES.CONFIRMAR_ESTORNO })
+    ).toBeNull()
     expect(estornar).not.toHaveBeenCalled()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })

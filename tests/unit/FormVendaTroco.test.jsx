@@ -21,7 +21,13 @@ describe('FormVenda, calculadora de troco', () => {
 
     expect(screen.queryByLabelText(ROTULO_RECEBIDO)).not.toBeInTheDocument()
 
-    for (const forma of ['PIX', 'Cartão de Crédito', 'Cartão de Débito', 'Voucher/VR', 'Pago Online no App']) {
+    for (const forma of [
+      'PIX',
+      'Cartão de Crédito',
+      'Cartão de Débito',
+      'Voucher/VR',
+      'Pago Online no App',
+    ]) {
       await user.click(screen.getByRole('radio', { name: forma, exact: true }))
       expect(screen.queryByLabelText(ROTULO_RECEBIDO)).not.toBeInTheDocument()
     }

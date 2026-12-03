@@ -93,8 +93,11 @@ function recebimentoEmDinheiro(corpo) {
  * `vendas` e `saidas` semeiam lançamentos já gravados, no formato que a
  * simulação guarda, para o resumo do dia e a listagem partirem deles.
  * `responderListagem` e `responderEstorno` simulam recusas e atrasos da
- * listagem das movimentações e do estorno. `instanteDoEstorno` é a data e a
- * hora que o servidor simulado grava no estorno.
+ * listagem das movimentações e do estorno. `responderHistorico` faz o mesmo
+ * com o histórico de dias encerrados, e `hoje` é a data do restaurante que o
+ * servidor simulado devolve nele. `instanteDoEstorno` é a data e a
+ * hora que o servidor simulado grava no estorno. `responderDetalhe` simula
+ * recusas e atrasos do detalhe de um dia encerrado.
  */
 export async function prepararApi(
   page,
@@ -110,7 +113,10 @@ export async function prepararApi(
     responderResumo,
     responderListagem,
     responderEstorno,
+    responderHistorico,
+    responderDetalhe,
     instanteDoEstorno = '2026-12-02T12:41:17-03:00',
+    hoje = '2026-12-01',
   } = {}
 ) {
   const estado = {
@@ -127,6 +133,9 @@ export async function prepararApi(
     pedidosListagem: [],
     estornos: [],
     instanteDoEstorno,
+    pedidosHistorico: [],
+    pedidosDetalhe: [],
+    hoje,
     // Relógio da simulação: cada lançamento registrado recebe o minuto seguinte.
     registros: 0,
   }
@@ -142,7 +151,19 @@ export async function prepararApi(
     }
 
     if (metodo === 'GET' && caminho === '/api/v1/dias/encerrados') {
-      return rota.fulfill(json({ itens: estado.encerrados }))
+      const parametros = new URL(requisicao.url()).searchParams
+      const filtro = {
+        dataInicial: parametros.get('dataInicial'),
+        dataFinal: parametros.get('dataFinal'),
+      }
+      estado.pedidosHistorico.push(filtro)
+      if (responderHistorico) {
+        const resposta = await responderHistorico({ filtro, estado, rota })
+        // 'abortada' indica que o teste já derrubou o pedido, simulando a falha de rede.
+        if (resposta === 'abortada') return undefined
+        if (resposta) return rota.fulfill(resposta)
+      }
+      return rota.fulfill(historicoSimulado(estado, filtro))
     }
 
     if (metodo === 'POST' && caminho === '/api/v1/dias/atual/conferir') {
@@ -177,6 +198,26 @@ export async function prepararApi(
         if (resposta) return rota.fulfill(resposta)
       }
       return rota.fulfill(resumoSimulado(estado, diaId))
+    }
+
+    const pedidoDetalhe = /^\/api\/v1\/dias\/([^/]+)\/detalhe$/.exec(caminho)
+    if (pedidoDetalhe) {
+      if (metodo !== 'GET') {
+        // A rota é somente leitura: o servidor recusa qualquer escrita com 405, sem efeito.
+        return rota.fulfill({
+          ...recusaApi('Método não permitido neste endereço.', 405),
+          headers: { Allow: 'GET' },
+        })
+      }
+      const diaId = decodeURIComponent(pedidoDetalhe[1])
+      estado.pedidosDetalhe.push(diaId)
+      if (responderDetalhe) {
+        const resposta = await responderDetalhe({ diaId, estado, rota })
+        // 'abortada' indica que o teste já derrubou o pedido, simulando a falha de rede.
+        if (resposta === 'abortada') return undefined
+        if (resposta) return rota.fulfill(resposta)
+      }
+      return rota.fulfill(detalheSimulado(estado, diaId))
     }
 
     const pedidoListagem = /^\/api\/v1\/dias\/([^/]+)\/lancamentos$/.exec(caminho)
@@ -273,6 +314,128 @@ export async function prepararApi(
   return estado
 }
 
+const MAIOR_LONG = 9223372036854775807n
+
+/** Identificador do caminho como a API confere: dígitos ASCII dentro do alcance de `Long`. */
+function idDaRota(texto) {
+  if (!/^[0-9]+$/.test(String(texto))) return null
+  const valor = BigInt(texto)
+  return valor <= MAIOR_LONG ? Number(valor) : null
+}
+
+/** Resposta de recusa no formato `ApiResponse` do GlobalExceptionHandler. */
+function recusaApi(mensagem, status) {
+  return json({ sucesso: false, mensagem, dados: null, erros: [mensagem] }, status)
+}
+
+/**
+ * Detalhe de um dia encerrado como a API devolve (HU-010), na ordem do
+ * contrato: formato do identificador e existência do dia (404), dia encerrado
+ * (422). O resumo e as movimentações são os mesmos das rotas do resumo e da
+ * listagem, e os valores do fechamento são os gravados no encerramento, todos
+ * nulos no dia sem conferência. Sem pedidos, as listas vêm vazias.
+ */
+export function detalheSimulado(estado, diaIdTexto) {
+  const diaId = idDaRota(diaIdTexto)
+  const registro = [estado.dia, ...estado.encerrados].find((item) => Number(item.id) === diaId)
+  if (diaId === null || !registro) return recusaApi('Dia não encontrado.', 404)
+  if (registro.estado !== 'ENCERRADO') {
+    return recusaApi('Este dia ainda não foi encerrado.', 422)
+  }
+  const resumo = JSON.parse(resumoSimulado(estado, diaId).body)
+  const { itens } = JSON.parse(listagemSimulada(estado, diaId).body)
+  const conferido = registro.valorContado !== undefined && registro.valorContado !== null
+  return json({
+    diaId,
+    estado: registro.estado,
+    dataInicio: registro.dataInicio,
+    horaInicio: registro.horaInicio,
+    encerradoEm: registro.encerradoEm,
+    resumo,
+    fechamento: {
+      trocoInicial: conferido ? registro.trocoInicial : null,
+      valorEsperado: conferido ? registro.valorEsperado : null,
+      valorContado: conferido ? registro.valorContado : null,
+      diferenca: conferido ? registro.diferenca : null,
+      situacao: conferido ? registro.situacao : null,
+    },
+    movimentacoes: itens,
+    itensVendidos: [],
+    itensVendidosTotal: { quantidade: 0, valor: '0.00' },
+    pedidos: [],
+  })
+}
+
+const MENSAGENS_HISTORICO_SIMULADO = {
+  dataInicial: 'Informe a data inicial no formato AAAA-MM-DD.',
+  dataFinal: 'Informe a data final no formato AAAA-MM-DD.',
+}
+
+/** Data `AAAA-MM-DD` em dígitos ASCII e existente no calendário, como a API confere. */
+function dataValida(texto) {
+  const encontrado = /^(\d{4})-(\d{2})-(\d{2})$/.exec(texto)
+  if (!encontrado) return false
+  const [, ano, mes, dia] = encontrado.map(Number)
+  const data = new Date(Date.UTC(ano, mes - 1, dia))
+  return (
+    data.getUTCFullYear() === ano && data.getUTCMonth() === mes - 1 && data.getUTCDate() === dia
+  )
+}
+
+/**
+ * Histórico de dias encerrados como a API devolve (HU-009): filtro pela data de
+ * início com as duas pontas incluídas, cada uma só quando informada, data
+ * vazia como não informada, a inicial conferida antes da final, ordem pelo
+ * encerramento mais recente e maior identificador, totais somados dos itens,
+ * `historicoVazio` independente do filtro e `hoje` do restaurante.
+ */
+export function historicoSimulado(estado, { dataInicial, dataFinal } = {}) {
+  for (const [campo, valor] of [
+    ['dataInicial', dataInicial],
+    ['dataFinal', dataFinal],
+  ]) {
+    if (valor && !dataValida(valor)) {
+      return recusaDeCampo(campo, MENSAGENS_HISTORICO_SIMULADO[campo])
+    }
+  }
+  const itens = estado.encerrados
+    .filter(
+      (dia) =>
+        (!dataInicial || dia.dataInicio >= dataInicial) &&
+        (!dataFinal || dia.dataInicio <= dataFinal)
+    )
+    .map((dia) => ({
+      id: dia.id,
+      dataInicio: dia.dataInicio,
+      horaInicio: dia.horaInicio,
+      encerradoEm: dia.encerradoEm,
+      totalLancamentos: Number(dia.totalLancamentos ?? 0),
+      totalEntradas: dia.totalEntradas,
+      totalDespesas: dia.totalDespesas,
+      totalSangrias: dia.totalSangrias,
+      resultado: dia.resultado,
+      diferenca: dia.diferenca ?? null,
+      situacao: dia.situacao ?? null,
+    }))
+    .sort(
+      (a, b) => new Date(b.encerradoEm) - new Date(a.encerradoEm) || Number(b.id) - Number(a.id)
+    )
+  const somarCampo = (campo) =>
+    deCentavos(itens.reduce((total, item) => total + centavos(item[campo]), 0))
+  return json({
+    hoje: estado.hoje,
+    historicoVazio: estado.encerrados.length === 0,
+    totais: {
+      quantidadeDias: itens.length,
+      totalEntradas: somarCampo('totalEntradas'),
+      totalDespesas: somarCampo('totalDespesas'),
+      totalSangrias: somarCampo('totalSangrias'),
+      resultado: somarCampo('resultado'),
+    },
+    itens,
+  })
+}
+
 const MENSAGENS_FECHAMENTO_SIMULADO = {
   DIA_ID: 'Informe o dia que está sendo encerrado.',
   CONTADO_INVALIDO: 'Informe o valor contado na gaveta.',
@@ -357,7 +520,8 @@ export function fechamentoSimulado(estado, corpo, { encerrar }) {
   const diaId = /^\d+$/.test(diaIdTexto) ? Number(diaIdTexto) : NaN
   const existe = [estado.dia, ...estado.encerrados].some((item) => Number(item.id) === diaId)
   if (!existe) return json({ sucesso: false, mensagem: 'Dia não encontrado.' }, 404)
-  if (diaId !== Number(estado.dia.id)) return json({ sucesso: false, mensagem: M.DIA_JA_ENCERRADO }, 422)
+  if (diaId !== Number(estado.dia.id))
+    return json({ sucesso: false, mensagem: M.DIA_JA_ENCERRADO }, 422)
   if (!temMovimentacaoSimulada(estado, diaId)) {
     return json({ sucesso: false, mensagem: M.SEM_MOVIMENTACOES }, 422)
   }
@@ -404,12 +568,12 @@ function itemDaListagem(item, tipo) {
     diaId: Number(item.diaId),
     tipo,
     valor: Number(item.valor).toFixed(2),
-    canal: venda ? item.canal ?? null : null,
-    formaPagamento: venda ? item.formaPagamento ?? null : null,
-    valorRecebido: venda ? item.valorRecebido ?? null : null,
-    troco: venda ? item.troco ?? null : null,
-    categoria: venda ? null : item.categoria ?? null,
-    origemRecurso: venda ? null : item.origemRecurso ?? null,
+    canal: venda ? (item.canal ?? null) : null,
+    formaPagamento: venda ? (item.formaPagamento ?? null) : null,
+    valorRecebido: venda ? (item.valorRecebido ?? null) : null,
+    troco: venda ? (item.troco ?? null) : null,
+    categoria: venda ? null : (item.categoria ?? null),
+    origemRecurso: venda ? null : (item.origemRecurso ?? null),
     descricao: item.descricao ?? null,
     origem: item.origem ?? 'MANUAL',
     registradoEm: item.registradoEm ?? REGISTRO_SEMEADO,
@@ -430,8 +594,12 @@ export function listagemSimulada(estado, diaIdTexto) {
     return json({ sucesso: false, mensagem: 'Dia não encontrado.' }, 404)
   }
   const itens = [
-    ...estado.vendas.filter((item) => Number(item.diaId) === diaId).map((item) => itemDaListagem(item, 'VENDA')),
-    ...estado.saidas.filter((item) => Number(item.diaId) === diaId).map((item) => itemDaListagem(item, 'SAIDA')),
+    ...estado.vendas
+      .filter((item) => Number(item.diaId) === diaId)
+      .map((item) => itemDaListagem(item, 'VENDA')),
+    ...estado.saidas
+      .filter((item) => Number(item.diaId) === diaId)
+      .map((item) => itemDaListagem(item, 'SAIDA')),
   ].sort((a, b) => b.registradoEm.localeCompare(a.registradoEm) || b.id - a.id)
   return json({ diaId, estado: registro.estado, itens })
 }
@@ -458,8 +626,12 @@ export function estornoSimulado(estado, diaIdTexto, lancamentoIdTexto) {
     )
   }
   const lancamentoId = /^\d+$/.test(String(lancamentoIdTexto)) ? Number(lancamentoIdTexto) : NaN
-  const daVenda = estado.vendas.find((item) => item.id === lancamentoId && Number(item.diaId) === diaId)
-  const daSaida = estado.saidas.find((item) => item.id === lancamentoId && Number(item.diaId) === diaId)
+  const daVenda = estado.vendas.find(
+    (item) => item.id === lancamentoId && Number(item.diaId) === diaId
+  )
+  const daSaida = estado.saidas.find(
+    (item) => item.id === lancamentoId && Number(item.diaId) === diaId
+  )
   const item = daVenda ?? daSaida
   if (!item) {
     return json({ sucesso: false, mensagem: 'Movimentação não encontrada.' }, 404)
@@ -495,7 +667,9 @@ export function resumoSimulado(estado, diaIdTexto) {
   const vendas = estado.vendas.filter((item) => Number(item.diaId) === diaId && !item.estornadoEm)
   const saidas = estado.saidas.filter((item) => Number(item.diaId) === diaId && !item.estornadoEm)
 
-  const vendasEmDinheiro = somarCentavos(vendas.filter((item) => item.formaPagamento === 'DINHEIRO'))
+  const vendasEmDinheiro = somarCentavos(
+    vendas.filter((item) => item.formaPagamento === 'DINHEIRO')
+  )
   const saidasDaGaveta = somarCentavos(saidas.filter((item) => item.origemRecurso === 'GAVETA'))
   const porFormaPagamento = FORMAS_DIGITAIS.map((forma) => ({
     formaPagamento: forma,
@@ -532,7 +706,12 @@ export function resumoSimulado(estado, diaIdTexto) {
 
 function recusaDeCampo(campo, mensagem) {
   return json(
-    { message: `[${campo}] ${mensagem}`, severity: 'WARNING', timestamp: '2026-12-02T12:00:00', status: 400 },
+    {
+      message: `[${campo}] ${mensagem}`,
+      severity: 'WARNING',
+      timestamp: '2026-12-02T12:00:00',
+      status: 400,
+    },
     400
   )
 }

@@ -10,7 +10,10 @@ vi.mock('../../src/services/lancamentoService.js', () => ({
   registrarVenda: vi.fn(),
 }))
 
-async function preencher(user, { valor = '32,50', canal = 'iFood', formaPagamento = 'PIX', descricao } = {}) {
+async function preencher(
+  user,
+  { valor = '32,50', canal = 'iFood', formaPagamento = 'PIX', descricao } = {}
+) {
   if (valor) await user.type(screen.getByLabelText('Valor da venda'), valor)
   if (canal) await user.click(screen.getByRole('radio', { name: canal, exact: true }))
   if (formaPagamento) {

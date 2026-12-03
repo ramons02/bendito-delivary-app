@@ -21,9 +21,11 @@ beforeEach(() => {
 describe('FechamentoCaixa, recontar e cancelar', () => {
   it('Recontar volta à contagem com os valores e o foco no contado, sem pedido', async () => {
     const user = userEvent.setup()
-    conferirCaixa.mockResolvedValueOnce(conferencia()).mockResolvedValueOnce(
-      conferencia({ valorContado: '70.00', diferenca: '-5.00', situacao: 'FALTA' })
-    )
+    conferirCaixa
+      .mockResolvedValueOnce(conferencia())
+      .mockResolvedValueOnce(
+        conferencia({ valorContado: '70.00', diferenca: '-5.00', situacao: 'FALTA' })
+      )
     render(<FechamentoCaixa {...props()} />)
     await user.type(contado(), '80')
     await user.type(troco(), '20')

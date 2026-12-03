@@ -11,6 +11,7 @@ import { obterResumo } from '../../src/services/resumoDiaService.js'
 import { preencherSaida } from './apoioFormSaida.jsx'
 import { listagemDoExemplo, listagemVazia, saida, venda } from './apoioMovimentos.js'
 import { resumoZeradoPorDia } from './apoioResumo.js'
+import { HISTORICO_VAZIO } from './apoioHistorico.js'
 
 vi.mock('../../src/services/diaService.js', () => ({
   buscarDiaAtual: vi.fn(),
@@ -84,7 +85,7 @@ async function abrirTela() {
 beforeEach(() => {
   vi.clearAllMocks()
   buscarDiaAtual.mockResolvedValue(dia())
-  listarEncerrados.mockResolvedValue({ itens: [] })
+  listarEncerrados.mockResolvedValue(HISTORICO_VAZIO)
   obterResumo.mockImplementation(async (diaId) => resumoZeradoPorDia(diaId))
   listar.mockImplementation(async (diaId) => listagemVazia(diaId))
 })
@@ -119,7 +120,10 @@ describe('Listagem, quando é pedida', () => {
       descricao: null,
       registradoEm: '2026-12-01T13:00:00-03:00',
     })
-    listar.mockResolvedValueOnce({ ...listagemDoExemplo(), itens: [nova, ...listagemDoExemplo().itens] })
+    listar.mockResolvedValueOnce({
+      ...listagemDoExemplo(),
+      itens: [nova, ...listagemDoExemplo().itens],
+    })
     await registrarUmaVenda(user)
 
     await waitFor(() => expect(linhas()).toHaveLength(5))
@@ -134,7 +138,11 @@ describe('Listagem, quando é pedida', () => {
     await abrirTela()
 
     await user.click(screen.getByRole('tab', { name: 'Nova saída' }))
-    listar.mockResolvedValueOnce({ diaId: 17, estado: 'EM_ANDAMENTO', itens: [saida({ valor: '60.00' })] })
+    listar.mockResolvedValueOnce({
+      diaId: 17,
+      estado: 'EM_ANDAMENTO',
+      itens: [saida({ valor: '60.00' })],
+    })
     await preencherSaida(user)
     await user.click(screen.getByRole('button', { name: 'Registrar saída' }))
 
@@ -160,7 +168,7 @@ describe('Listagem, quando é pedida', () => {
     expect(listar).toHaveBeenCalledTimes(1)
 
     await user.click(screen.getByRole('button', { name: 'Histórico' }))
-    await screen.findByText('Nenhum dia encerrado até agora.')
+    await screen.findByText('O histórico ainda está vazio.')
     await user.click(screen.getByRole('button', { name: 'Vendas do dia' }))
 
     await screen.findByText(VAZIA)
@@ -223,10 +231,9 @@ describe('Listagem, falhas', () => {
     const user = userEvent.setup()
     listar.mockRejectedValueOnce(new ErroApi(500, {}))
     render(<DiaPage />)
-    const botao = await within(await screen.findByRole('region', { name: 'Movimentações do dia' })).findByRole(
-      'button',
-      { name: 'Tentar de novo' }
-    )
+    const botao = await within(
+      await screen.findByRole('region', { name: 'Movimentações do dia' })
+    ).findByRole('button', { name: 'Tentar de novo' })
 
     const pendente = adiado()
     listar.mockReturnValueOnce(pendente.promessa)
