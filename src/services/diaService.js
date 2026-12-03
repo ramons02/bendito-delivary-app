@@ -41,8 +41,15 @@ export function encerrarDia(diaId, { valorContado, trocoInicial, valorEsperado }
 }
 
 /**
- * Histórico mínimo, do encerramento mais recente para o mais antigo.
+ * Histórico de dias encerrados, do encerramento mais recente para o mais
+ * antigo, com os totais do período, a data de hoje do restaurante e o
+ * indicador de histórico vazio. Só as datas preenchidas viram parâmetros; sem
+ * filtro, a rota devolve todos os dias encerrados. A falha preserva o status.
  */
-export function listarEncerrados() {
-  return requisitar('/api/v1/dias/encerrados')
+export function listarEncerrados({ dataInicial, dataFinal } = {}) {
+  const parametros = new URLSearchParams()
+  if (dataInicial) parametros.set('dataInicial', dataInicial)
+  if (dataFinal) parametros.set('dataFinal', dataFinal)
+  const consulta = parametros.toString()
+  return requisitar(`/api/v1/dias/encerrados${consulta ? `?${consulta}` : ''}`)
 }
