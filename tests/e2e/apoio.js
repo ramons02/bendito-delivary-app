@@ -96,7 +96,8 @@ function recebimentoEmDinheiro(corpo) {
  * listagem das movimentações e do estorno. `responderHistorico` faz o mesmo
  * com o histórico de dias encerrados, e `hoje` é a data do restaurante que o
  * servidor simulado devolve nele. `instanteDoEstorno` é a data e a
- * hora que o servidor simulado grava no estorno.
+ * hora que o servidor simulado grava no estorno. `responderDetalhe` simula
+ * recusas e atrasos do detalhe de um dia encerrado.
  */
 export async function prepararApi(
   page,
@@ -113,6 +114,7 @@ export async function prepararApi(
     responderListagem,
     responderEstorno,
     responderHistorico,
+    responderDetalhe,
     instanteDoEstorno = '2026-12-02T12:41:17-03:00',
     hoje = '2026-12-01',
   } = {}
@@ -132,6 +134,7 @@ export async function prepararApi(
     estornos: [],
     instanteDoEstorno,
     pedidosHistorico: [],
+    pedidosDetalhe: [],
     hoje,
     // Relógio da simulação: cada lançamento registrado recebe o minuto seguinte.
     registros: 0,
@@ -195,6 +198,26 @@ export async function prepararApi(
         if (resposta) return rota.fulfill(resposta)
       }
       return rota.fulfill(resumoSimulado(estado, diaId))
+    }
+
+    const pedidoDetalhe = /^\/api\/v1\/dias\/([^/]+)\/detalhe$/.exec(caminho)
+    if (pedidoDetalhe) {
+      if (metodo !== 'GET') {
+        // A rota é somente leitura: o servidor recusa qualquer escrita com 405, sem efeito.
+        return rota.fulfill({
+          ...recusaApi('Método não permitido neste endereço.', 405),
+          headers: { Allow: 'GET' },
+        })
+      }
+      const diaId = decodeURIComponent(pedidoDetalhe[1])
+      estado.pedidosDetalhe.push(diaId)
+      if (responderDetalhe) {
+        const resposta = await responderDetalhe({ diaId, estado, rota })
+        // 'abortada' indica que o teste já derrubou o pedido, simulando a falha de rede.
+        if (resposta === 'abortada') return undefined
+        if (resposta) return rota.fulfill(resposta)
+      }
+      return rota.fulfill(detalheSimulado(estado, diaId))
     }
 
     const pedidoListagem = /^\/api\/v1\/dias\/([^/]+)\/lancamentos$/.exec(caminho)
@@ -289,6 +312,58 @@ export async function prepararApi(
   })
 
   return estado
+}
+
+const MAIOR_LONG = 9223372036854775807n
+
+/** Identificador do caminho como a API confere: dígitos ASCII dentro do alcance de `Long`. */
+function idDaRota(texto) {
+  if (!/^[0-9]+$/.test(String(texto))) return null
+  const valor = BigInt(texto)
+  return valor <= MAIOR_LONG ? Number(valor) : null
+}
+
+/** Resposta de recusa no formato `ApiResponse` do GlobalExceptionHandler. */
+function recusaApi(mensagem, status) {
+  return json({ sucesso: false, mensagem, dados: null, erros: [mensagem] }, status)
+}
+
+/**
+ * Detalhe de um dia encerrado como a API devolve (HU-010), na ordem do
+ * contrato: formato do identificador e existência do dia (404), dia encerrado
+ * (422). O resumo e as movimentações são os mesmos das rotas do resumo e da
+ * listagem, e os valores do fechamento são os gravados no encerramento, todos
+ * nulos no dia sem conferência. Sem pedidos, as listas vêm vazias.
+ */
+export function detalheSimulado(estado, diaIdTexto) {
+  const diaId = idDaRota(diaIdTexto)
+  const registro = [estado.dia, ...estado.encerrados].find((item) => Number(item.id) === diaId)
+  if (diaId === null || !registro) return recusaApi('Dia não encontrado.', 404)
+  if (registro.estado !== 'ENCERRADO') {
+    return recusaApi('Este dia ainda não foi encerrado.', 422)
+  }
+  const resumo = JSON.parse(resumoSimulado(estado, diaId).body)
+  const { itens } = JSON.parse(listagemSimulada(estado, diaId).body)
+  const conferido = registro.valorContado !== undefined && registro.valorContado !== null
+  return json({
+    diaId,
+    estado: registro.estado,
+    dataInicio: registro.dataInicio,
+    horaInicio: registro.horaInicio,
+    encerradoEm: registro.encerradoEm,
+    resumo,
+    fechamento: {
+      trocoInicial: conferido ? registro.trocoInicial : null,
+      valorEsperado: conferido ? registro.valorEsperado : null,
+      valorContado: conferido ? registro.valorContado : null,
+      diferenca: conferido ? registro.diferenca : null,
+      situacao: conferido ? registro.situacao : null,
+    },
+    movimentacoes: itens,
+    itensVendidos: [],
+    itensVendidosTotal: { quantidade: 0, valor: '0.00' },
+    pedidos: [],
+  })
 }
 
 const MENSAGENS_HISTORICO_SIMULADO = {

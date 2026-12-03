@@ -25,10 +25,14 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-/** Células de uma linha da tabela, com o NBSP da moeda normalizado. */
+/**
+ * Células de dados de uma linha da tabela, com o NBSP da moeda normalizado,
+ * sem a célula do Ver detalhes (HU-010).
+ */
 function celulas(linha) {
   return within(linha)
     .getAllByRole('cell')
+    .filter((celula) => !celula.classList.contains('acao'))
     .map((celula) => normalizar(celula.textContent))
 }
 

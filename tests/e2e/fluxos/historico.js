@@ -115,7 +115,7 @@ export function testesHistoricoLista() {
     await prepararApi(page, { dia: criarDia({ id: 18 }), encerrados: MASSA_PADRAO })
     await abrirHistoricoCarregado(page)
 
-    await expect(linhasDoHistorico(page).locator('td:last-child')).toHaveText([
+    await expect(linhasDoHistorico(page).locator('td:nth-child(8)')).toHaveText([
       'Sobra de R$ 5,00',
       'Falta de R$ 3,00',
       'Sem conferência',
@@ -286,7 +286,10 @@ export function testesHistoricoLista() {
 
     const historico = page.getByRole('region', { name: 'Histórico de dias encerrados' })
     await expect(historico.getByRole('button', { name: ACOES_DE_ESCRITA })).toHaveCount(0)
-    await expect(page.getByRole('table').getByRole('button')).toHaveCount(0)
+    // O único botão das linhas é Ver detalhes, que só abre a consulta (HU-010).
+    await expect(page.getByRole('table').getByRole('button')).toHaveText(
+      Array(4).fill('Ver detalhes')
+    )
     // Os únicos campos são as datas do filtro, que não alteram nenhum dia.
     await expect(historico.locator('input:not([type="date"]), textarea, select')).toHaveCount(0)
     await expect(historico).not.toContainText(/[‒–—―]/)
@@ -638,5 +641,65 @@ export function testesHistoricoAtalhos({ celular = false } = {}) {
     await expect(atalho(page, 'Últimos 7 dias')).toBeDisabled()
     await expect(atalho(page, 'Este mês')).toBeDisabled()
     await expect(atalho(page, 'Tudo')).toBeEnabled()
+  })
+}
+
+/**
+ * Ver detalhes a partir do histórico (HU-009, cenário 18 do guia rápido, com a
+ * HU-010): filtrar um período, rolar a lista e abrir o dia 16, que aparece por
+ * cima do histórico, com o filtro, as datas, a lista e a rolagem iguais por
+ * baixo.
+ */
+export function testesHistoricoDetalhe() {
+  test('abre o detalhe do dia 16 por cima do histórico sem mexer no que está por baixo', async ({
+    page,
+  }) => {
+    const encerrados = [
+      ...MASSA_PADRAO,
+      ...Array.from({ length: 20 }, (_, i) => {
+        const data = `2026-11-${String(i + 1).padStart(2, '0')}`
+        return diaEncerrado({
+          id: 200 + i,
+          dataInicio: data,
+          horaInicio: '08:00:00',
+          encerradoEm: `${data}T20:00:00-03:00`,
+          totalLancamentos: 0,
+          diferenca: '0.00',
+          situacao: 'EXATO',
+          trocoInicial: '0.00',
+          valorEsperado: '0.00',
+          valorContado: '0.00',
+        })
+      }),
+    ]
+    const estado = await prepararApi(page, { dia: criarDia({ id: 18 }), encerrados })
+    await abrirHistoricoCarregado(page)
+    await preencherPeriodo(page, { de: '2026-11-03', ate: '2026-11-30' })
+    await expect(linhasDoHistorico(page)).toHaveCount(22)
+    const totais = page.getByRole('region', { name: TOTAIS_PERIODO })
+    const totaisAntes = await totais.textContent()
+    const datasAntes = await (await datasDasLinhas(page)).allTextContents()
+
+    await page.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight))
+    const linha = linhasDoHistorico(page).filter({
+      has: page.getByRole('cell', { name: '29/11/2026', exact: true }),
+    })
+    const botao = linha.getByRole('button', { name: 'Ver detalhes' })
+    await botao.scrollIntoViewIfNeeded()
+    const rolagem = await page.evaluate(() => document.scrollingElement.scrollTop)
+    const pedidos = estado.pedidosHistorico.length
+
+    await botao.click()
+
+    const janela = page.getByRole('dialog', { name: 'Detalhe do caixa' })
+    await expect(janela.getByRole('heading', { name: 'Vendas de 29/11/2026' })).toBeVisible()
+    expect(estado.pedidosDetalhe).toContain('16')
+    await expect(page.getByLabel('De', { exact: true })).toHaveValue('2026-11-03')
+    await expect(page.getByLabel('Até', { exact: true })).toHaveValue('2026-11-30')
+    expect(await (await datasDasLinhas(page)).allTextContents()).toEqual(datasAntes)
+    expect(await totais.textContent()).toBe(totaisAntes)
+    expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(rolagem)
+    expect(estado.pedidosHistorico.length).toBe(pedidos)
+    await semRolagemHorizontal(page)
   })
 }
