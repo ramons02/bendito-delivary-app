@@ -16,6 +16,7 @@ import { obterResumo } from '../../src/services/resumoDiaService.js'
 import { preencherSaida } from './apoioFormSaida.jsx'
 import { venda } from './apoioMovimentos.js'
 import { criarResumo, resumoDoExemplo, resumoZeradoPorDia } from './apoioResumo.js'
+import { HISTORICO_VAZIO } from './apoioHistorico.js'
 
 vi.mock('../../src/services/diaService.js', () => ({
   buscarDiaAtual: vi.fn(),
@@ -90,7 +91,7 @@ async function abrirTela() {
 beforeEach(() => {
   vi.clearAllMocks()
   buscarDiaAtual.mockResolvedValue(dia())
-  listarEncerrados.mockResolvedValue({ itens: [] })
+  listarEncerrados.mockResolvedValue(HISTORICO_VAZIO)
   obterResumo.mockImplementation(async (diaId) => resumoZeradoPorDia(diaId))
 })
 
@@ -178,7 +179,7 @@ describe('PainelResumo, atualização depois dos lançamentos', () => {
     expect(obterResumo).toHaveBeenCalledTimes(1)
 
     await user.click(screen.getByRole('button', { name: 'Histórico' }))
-    await screen.findByText('Nenhum dia encerrado até agora.')
+    await screen.findByText('O histórico ainda está vazio.')
     await user.click(screen.getByRole('button', { name: 'Vendas do dia' }))
 
     await screen.findByText('Dinheiro em gaveta')

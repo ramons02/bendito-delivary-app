@@ -203,7 +203,7 @@ export function testesPainelAtualizacao() {
     const pedidosAntes = estado.pedidosResumo.length
 
     await page.getByRole('button', { name: 'Histórico' }).click()
-    await expect(page.getByText('Nenhum dia encerrado até agora.')).toBeVisible()
+    await expect(page.getByText('O histórico ainda está vazio.')).toBeVisible()
     expect(estado.pedidosResumo).toHaveLength(pedidosAntes)
     await page.getByRole('button', { name: 'Vendas do dia' }).click()
 
