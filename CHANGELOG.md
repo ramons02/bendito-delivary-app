@@ -28,7 +28,11 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 * Esteira do GitHub Actions com os testes unitários, a versão de produção e os testes de tela a cada pedido de merge.
 * Calculadora de troco na venda em dinheiro: campo de valor recebido, atalhos de valor exato e de notas de R$ 10, R$ 20, R$ 50, R$ 100 e R$ 200, e o troco em destaque enquanto o operador digita, ou quanto falta para cobrir a venda. O troco mostrado é só uma prévia em centavos exatos, e o que vale é o calculado pelo servidor.
 * O valor recebido é validado antes do envio, com as mesmas mensagens da API, vai para a API só na venda em dinheiro e é descartado ao trocar a forma de pagamento e depois de uma venda registrada. O troco nunca é enviado.
+* Histórico de dias encerrados com a diferença do caixa de cada dia (sobra, falta, exato ou sem conferência), as colunas de início, fechamento, lançamentos, entradas, despesas, sangrias e resultado, e os totais do histórico ou do período escolhido.
+* Filtro `De` e `Até` pela data de início do dia, com `Limpar filtro`, e atalhos `Últimos 7 dias`, `Este mês` e `Tudo` calculados sobre a data de hoje do restaurante, sem depender do fuso do aparelho.
+* Estados de carregamento, falha com `Tentar de novo`, histórico vazio e período sem dias; só a resposta do pedido mais recente é aplicada.
 
 ### Alterado
 * A confirmação simples de encerramento do caixa dá lugar à janela de conferência cega, e `encerrarDia` passa a receber os valores da conferência. A conversão da vírgula dos valores fica em `utils/valor.js`.
 * O início do dia passa a ser mostrado como dd/mm/aaaa hh:mm junto dos totais, e a quantidade de lançamentos do dia passa para o topo da tela.
+* A tela de histórico mínima dá lugar à nova tela, e a mensagem de histórico vazio passa a ser "O histórico ainda está vazio.".
