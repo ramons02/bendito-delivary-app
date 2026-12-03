@@ -45,13 +45,18 @@ describe('diaService', () => {
       resposta({ diaEncerrado: { id: 17 }, diaEmAndamento: { id: 18 } })
     )
 
-    const resultado = await encerrarDia(17)
+    // Desde a HU-008 o encerramento leva os valores da conferência.
+    const resultado = await encerrarDia(17, { valorContado: '10.00', valorEsperado: '10.00' })
 
     expect(resultado.diaEmAndamento.id).toBe(18)
     const [caminho, opcoes] = fetch.mock.calls[0]
     expect(caminho).toBe('/api/v1/dias/atual/encerrar')
     expect(opcoes.method).toBe('POST')
-    expect(JSON.parse(opcoes.body)).toEqual({ diaId: '17' })
+    expect(JSON.parse(opcoes.body)).toEqual({
+      diaId: '17',
+      valorContado: '10.00',
+      valorEsperado: '10.00',
+    })
   })
 
   it('lista os dias encerrados', async () => {

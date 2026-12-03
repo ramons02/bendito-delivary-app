@@ -4,13 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MENSAGENS_DIA } from '../../src/constants/venda.js'
 import DiaPage from '../../src/pages/DiaPage.jsx'
 import { ErroApi } from '../../src/services/api.js'
-import { buscarDiaAtual, encerrarDia } from '../../src/services/diaService.js'
+import { buscarDiaAtual, conferirCaixa, encerrarDia } from '../../src/services/diaService.js'
 import { obterResumo } from '../../src/services/resumoDiaService.js'
 import { resumoZeradoPorDia } from './apoioResumo.js'
 import { registrarVenda } from '../../src/services/lancamentoService.js'
 
 vi.mock('../../src/services/diaService.js', () => ({
   buscarDiaAtual: vi.fn(),
+  conferirCaixa: vi.fn(),
   encerrarDia: vi.fn(),
 }))
 
@@ -47,8 +48,27 @@ async function preencherVenda(user) {
   await user.click(screen.getByRole('radio', { name: 'PIX', exact: true }))
 }
 
+/** Fecha o caixa pela janela da HU-008: conta, confere e confirma. */
+async function fecharCaixa(user, contado = '10,00') {
+  await user.click(screen.getByRole('button', { name: 'Fechar o caixa do dia' }))
+  await user.type(screen.getByLabelText('Dinheiro contado na gaveta'), contado)
+  await user.click(screen.getByRole('button', { name: 'Conferir' }))
+  await user.click(await screen.findByRole('button', { name: 'Confirmar fechamento' }))
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
+  conferirCaixa.mockImplementation(async (diaId, { valorContado }) => {
+    const valor = valorContado.replace('.', '').replace(',', '.')
+    return {
+      diaId,
+      trocoInicial: '0.00',
+      valorEsperado: valor,
+      valorContado: valor,
+      diferenca: '0.00',
+      situacao: 'EXATO',
+    }
+  })
   obterResumo.mockImplementation(async (diaId) => resumoZeradoPorDia(diaId))
 })
 
@@ -68,13 +88,18 @@ describe('DiaPage, encerramento', () => {
 
     await user.click(screen.getByRole('button', { name: 'Fechar o caixa do dia' }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: 'Encerrar o caixa' }))
+    await user.type(screen.getByLabelText('Dinheiro contado na gaveta'), '82,50')
+    await user.click(screen.getByRole('button', { name: 'Conferir' }))
+    await user.click(await screen.findByRole('button', { name: 'Confirmar fechamento' }))
 
     expect(
       await screen.findByText('Caixa encerrado. O novo dia já está em andamento.')
     ).toBeInTheDocument()
-    expect(encerrarDia).toHaveBeenCalledWith(17)
+    expect(encerrarDia).toHaveBeenCalledWith(17, {
+      valorContado: '82.50',
+      trocoInicial: '0.00',
+      valorEsperado: '82.50',
+    })
     expect(buscarDiaAtual).toHaveBeenCalledTimes(2)
     expect(await screen.findByText(/Dia em andamento desde 02\/12\/2026 23:48/)).toBeInTheDocument()
     expect((await screen.findAllByText('R$ 0,00')).length).toBeGreaterThanOrEqual(4)
@@ -103,8 +128,7 @@ describe('DiaPage, encerramento', () => {
 
     render(<DiaPage />)
     await screen.findByText('Vendas de hoje')
-    await user.click(screen.getByRole('button', { name: 'Fechar o caixa do dia' }))
-    await user.click(screen.getByRole('button', { name: 'Encerrar o caixa' }))
+    await fecharCaixa(user)
 
     expect(await screen.findByText(MENSAGENS_DIA.DIA_JA_ENCERRADO)).toBeInTheDocument()
     await waitFor(() => expect(buscarDiaAtual).toHaveBeenCalledTimes(2))

@@ -65,6 +65,8 @@ function Linha({ item, refLinha, acao }) {
  * estorno, com confirmação na própria linha e uma linha por vez. `onEstornar`
  * recebe o lançamento e devolve `{ sucesso }` ou `{ fechar }`, para a lista
  * saber se fecha a confirmação; `avisoEstorno` é o aviso do último estorno.
+ * Cada mudança de `sinalFecharConfirmacao` fecha a confirmação aberta, sem
+ * estornar, como quando a janela de fechamento do caixa é aberta.
  */
 export default function ListaMovimentos({
   lista,
@@ -73,6 +75,7 @@ export default function ListaMovimentos({
   onTentarDeNovo,
   onEstornar,
   avisoEstorno,
+  sinalFecharConfirmacao = 0,
 }) {
   const itens = lista?.itens ?? []
   const podeEstornar = Boolean(onEstornar) && lista?.estado === 'EM_ANDAMENTO'
@@ -95,6 +98,11 @@ export default function ListaMovimentos({
     if (destino.tipo === 'estornar') botoesEstornar.current.get(destino.id)?.focus()
     if (destino.tipo === 'linha') linhas.current.get(destino.id)?.focus()
   })
+
+  useEffect(() => {
+    if (sinalFecharConfirmacao === 0 || enviandoAgora.current) return
+    setPendente(null)
+  }, [sinalFecharConfirmacao])
 
   const abrir = (id) => {
     if (enviandoAgora.current) return

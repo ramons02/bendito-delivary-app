@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { abrirTelaDoDia, confirmarVenda, criarDia, prepararApi, preencherVenda } from '../apoio.js'
+import { fecharCaixa } from '../apoio/fechamento.js'
 
 const MENSAGEM_DIA_ENCERRADO =
   'Este dia está encerrado e não aceita lançamentos. A tela foi atualizada para o dia em andamento.'
@@ -17,10 +18,8 @@ export function testesFechamento() {
     await expect(page.getByText('1 lançamento no dia')).toBeVisible()
     const leiturasAntes = estado.leiturasDoDia
 
-    await page.getByRole('button', { name: 'Fechar o caixa do dia' }).click()
-    const janela = page.getByRole('dialog', { name: 'Encerrar o caixa do dia' })
-    await expect(janela).toBeVisible()
-    await janela.getByRole('button', { name: 'Encerrar o caixa' }).click()
+    // Desde a HU-008 o fechamento passa pela conferência cega.
+    const janela = await fecharCaixa(page, { contado: '0,00' })
 
     await expect(page.getByText('Caixa encerrado. O novo dia já está em andamento.')).toBeVisible()
     await expect(janela).toBeHidden()
