@@ -203,8 +203,11 @@ export async function prepararApi(
     const pedidoDetalhe = /^\/api\/v1\/dias\/([^/]+)\/detalhe$/.exec(caminho)
     if (pedidoDetalhe) {
       if (metodo !== 'GET') {
-        // A rota é somente leitura: o servidor recusa qualquer escrita, sem efeito.
-        return rota.fulfill(json({ sucesso: false, mensagem: 'Erro interno.' }, 500))
+        // A rota é somente leitura: o servidor recusa qualquer escrita com 405, sem efeito.
+        return rota.fulfill({
+          ...recusaApi('Método não permitido neste endereço.', 405),
+          headers: { Allow: 'GET' },
+        })
       }
       const diaId = decodeURIComponent(pedidoDetalhe[1])
       estado.pedidosDetalhe.push(diaId)
