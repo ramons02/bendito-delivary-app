@@ -1,13 +1,13 @@
 import { formatarData, formatarDataHora } from '../utils/formato.js'
+import BotaoFecharCaixa from './BotaoFecharCaixa.jsx'
 
 /**
  * Topo do dia: selo, quantidade de lançamentos e fechamento do caixa. Os totais
  * vêm do painel de resumo, recebido como filho, e o aviso de dia anterior não
  * bloqueia o registro.
  */
-export default function ResumoDia({ dia, onFechar, mensagem, children }) {
+export default function ResumoDia({ dia, onFechar, mensagem, temLancamentos, botaoFecharRef, children }) {
   const iniciadoAntes = Boolean(dia.iniciadoEmDataAnterior)
-  const vazio = Number(dia.totalLancamentos ?? 0) === 0
   const encerrado = dia.estado === 'ENCERRADO'
   const quantidade = Number(dia.totalLancamentos ?? 0)
 
@@ -20,17 +20,12 @@ export default function ResumoDia({ dia, onFechar, mensagem, children }) {
             {quantidade === 1 ? '1 lançamento no dia' : `${quantidade} lançamentos no dia`}
           </p>
         </div>
-        <div className="painel-acao">
-          <button
-            type="button"
-            className="botao botao-perigo"
-            onClick={onFechar}
-            disabled={vazio || encerrado}
-          >
-            Fechar o caixa do dia
-          </button>
-          {vazio && <span className="painel-dica">Não há lançamentos para fechar.</span>}
-        </div>
+        <BotaoFecharCaixa
+          temLancamentos={temLancamentos ?? Number(dia.totalLancamentos ?? 0) > 0}
+          desabilitado={encerrado}
+          onFechar={onFechar}
+          botaoRef={botaoFecharRef}
+        />
       </div>
 
       {iniciadoAntes && (

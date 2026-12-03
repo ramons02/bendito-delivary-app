@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import Fechamento from '../components/Fechamento.jsx'
+import FechamentoCaixa from '../components/FechamentoCaixa.jsx'
 import FormSaida from '../components/FormSaida.jsx'
 import FormVenda from '../components/FormVenda.jsx'
 import ListaMovimentos from '../components/ListaMovimentos.jsx'
@@ -7,7 +7,8 @@ import PainelResumo from '../components/PainelResumo.jsx'
 import ResumoDia from '../components/ResumoDia.jsx'
 import { MENSAGENS_ESTORNO, TEXTOS_MOVIMENTACOES } from '../constants/movimentacoes.js'
 import { MENSAGENS_DIA } from '../constants/venda.js'
-import { buscarDiaAtual, encerrarDia } from '../services/diaService.js'
+import { TEXTOS_FECHAMENTO } from '../constants/fechamento.js'
+import { buscarDiaAtual } from '../services/diaService.js'
 import { estornar, listar } from '../services/lancamentoService.js'
 import { obterResumo } from '../services/resumoDiaService.js'
 
@@ -16,9 +17,14 @@ export default function DiaPage() {
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
   const [mensagem, setMensagem] = useState('')
-  const [confirmando, setConfirmando] = useState(false)
-  const [encerrando, setEncerrando] = useState(false)
+  // Janela de fechamento do caixa (HU-008) e o aviso da última recusa de dia.
+  const [fechando, setFechando] = useState(false)
   const [erroFechamento, setErroFechamento] = useState('')
+  const botaoFechar = useRef(null)
+  // Lançamento registrado com sucesso no dia exibido: o botão de fechar fica disponível na hora.
+  const [registrouNoDia, setRegistrouNoDia] = useState(false)
+  // Cada incremento fecha a confirmação de estorno aberta, sem estornar.
+  const [sinalFecharEstorno, setSinalFecharEstorno] = useState(0)
   const [tipoLancamento, setTipoLancamento] = useState('venda')
   const [resumo, setResumo] = useState(null)
   // null quando o último pedido deu certo; 'resumo' quando o resumo falhou;
@@ -179,6 +185,7 @@ export default function DiaPage() {
     setFalhaResumo(null)
     setLista(null)
     setFalhaLista(null)
+    setRegistrouNoDia(false)
     pedirResumo(diaId, { permitirRecarga: !veioDeRecarga })
     pedirListagem(diaId, { permitirRecarga: !veioDeRecarga })
   }, [diaId, pedirResumo, pedirListagem])
@@ -254,6 +261,7 @@ export default function DiaPage() {
   }
 
   const aoRegistrar = () => {
+    setRegistrouNoDia(true)
     setMensagem('')
     setAvisoEstorno('')
     atualizarDiaEResumo()
@@ -274,33 +282,39 @@ export default function DiaPage() {
     else pedirListagem(diaExibido.current)
   }
 
-  const confirmarFechamento = async () => {
-    if (!dia || encerrando) return
-    setEncerrando(true)
+  const abrirFechamento = () => {
     setErroFechamento('')
-    try {
-      const resposta = await encerrarDia(dia.id)
-      setConfirmando(false)
-      // O estado da tela é descartado e o dia em andamento é relido do servidor.
-      // A resposta do encerramento só vale se a releitura falhar.
-      const atual = await carregarDia({ silencioso: true })
-      if (!atual) setDia(resposta.diaEmAndamento)
-      setMensagem('Caixa encerrado. O novo dia já está em andamento.')
-    } catch (falha) {
-      setErroFechamento(falha.message)
-      const diaDesatualizado =
-        falha.status === 404 ||
-        (falha.status === 422 &&
-          (falha.message === MENSAGENS_DIA.DIA_JA_ENCERRADO ||
-            falha.message === MENSAGENS_DIA.DIA_ENCERRADO))
-      if (diaDesatualizado) {
-        setConfirmando(false)
-        await carregarDia({ silencioso: true })
-      }
-    } finally {
-      setEncerrando(false)
-    }
+    setMensagem('')
+    setSinalFecharEstorno((n) => n + 1)
+    setFechando(true)
   }
+
+  // Cancelar desmonta a janela, para reabrir com os campos vazios, e devolve o
+  // foco ao botão de fechar.
+  const cancelarFechamento = () => {
+    setFechando(false)
+    requestAnimationFrame(() => botaoFechar.current?.focus())
+  }
+
+  // Sucesso: o estado do dia encerrado é descartado e o dia em andamento é relido
+  // do servidor, como na HU-002. A resposta só vale se a releitura falhar.
+  const aoEncerrar = async (resposta) => {
+    setFechando(false)
+    const atual = await carregarDia({ silencioso: true })
+    if (!atual) setDia(resposta.diaEmAndamento)
+    setMensagem(TEXTOS_FECHAMENTO.ENCERRADO)
+  }
+
+  // Recusa de dia na conferência ou na confirmação: a janela fecha, a mensagem
+  // aparece e o dia atual é relido uma vez, pela leitura compartilhada.
+  const aoTrocarDia = async (texto) => {
+    setFechando(false)
+    setErroFechamento(texto)
+    await trocarParaDiaAtual()
+  }
+
+  const temLancamentos =
+    Number(dia?.totalLancamentos ?? 0) > 0 || registrouNoDia || (lista?.itens?.length ?? 0) > 0
 
   if (carregando && !dia) {
     return <p className="texto-suave">Carregando o dia em andamento...</p>
@@ -327,7 +341,7 @@ export default function DiaPage() {
         </p>
       )}
 
-      {!confirmando && erroFechamento && (
+      {!fechando && erroFechamento && (
         <p className="aviso-atencao" role="alert">
           {erroFechamento}
         </p>
@@ -336,10 +350,9 @@ export default function DiaPage() {
       <ResumoDia
         dia={dia}
         mensagem={mensagem}
-        onFechar={() => {
-          setErroFechamento('')
-          setConfirmando(true)
-        }}
+        onFechar={abrirFechamento}
+        temLancamentos={temLancamentos}
+        botaoFecharRef={botaoFechar}
       >
         <PainelResumo
           resumo={resumo}
@@ -406,16 +419,16 @@ export default function DiaPage() {
           onTentarDeNovo={tentarListagemDeNovo}
           onEstornar={estornarMovimentacao}
           avisoEstorno={avisoEstorno}
+          sinalFecharConfirmacao={sinalFecharEstorno}
         />
       </div>
 
-      {confirmando && (
-        <Fechamento
-          dia={dia}
-          enviando={encerrando}
-          erro={erroFechamento}
-          onCancelar={() => setConfirmando(false)}
-          onConfirmar={confirmarFechamento}
+      {fechando && (
+        <FechamentoCaixa
+          diaId={dia.id}
+          onCancelar={cancelarFechamento}
+          onEncerrado={aoEncerrar}
+          onDiaTrocado={aoTrocarDia}
         />
       )}
     </>
