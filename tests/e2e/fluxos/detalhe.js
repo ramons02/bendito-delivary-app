@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { prepararApi } from '../apoio.js'
+import { abrirTelaDoDia, criarDia, prepararApi } from '../apoio.js'
+import { fecharCaixa } from '../apoio/fechamento.js'
 import {
   abrirDetalheDa,
   diasSemLancamentos,
@@ -259,5 +260,125 @@ export function testesDetalheFechamento({ celular = false } = {}) {
       'Vendas de 30/11/2026'
     )
     await expect(janela.getByText('Falta de R$ 5,00')).toBeVisible()
+  })
+}
+
+/** Seção das movimentações dentro da janela do detalhe. */
+function movimentacoesDoDetalhe(page) {
+  return janelaDoDetalhe(page).getByRole('region', { name: 'Movimentações do dia' })
+}
+
+/**
+ * Movimentações do dia encerrado no detalhe (HU-010, cenários 9 e 10 do guia
+ * rápido): a venda estornada marcada com a data e a hora do estorno, fora do
+ * total de entradas, o recebido e o troco da venda em dinheiro, nenhum
+ * Estornar e o dia encerrado sem lançamentos.
+ */
+export function testesDetalheMovimentacoes({ celular = false } = {}) {
+  test('mostra a venda estornada marcada, fora dos totais e sem Estornar', async ({ page }) => {
+    const diaId = 17
+    await prepararApi(page, {
+      dia: criarDia({ id: diaId, totalLancamentos: 3 }),
+      instanteDoEstorno: '2026-12-03T00:15:30-03:00',
+      vendas: [
+        {
+          id: 4800,
+          diaId,
+          valor: '80.00',
+          canal: 'WHATSAPP_BALCAO',
+          formaPagamento: 'DINHEIRO',
+          valorRecebido: '100.00',
+          troco: '20.00',
+          registradoEm: '2026-12-02T11:00:00-03:00',
+        },
+        {
+          id: 4801,
+          diaId,
+          valor: '40.00',
+          canal: 'IFOOD',
+          formaPagamento: 'PIX',
+          registradoEm: '2026-12-02T11:30:00-03:00',
+        },
+      ],
+      saidas: [
+        {
+          id: 9800,
+          diaId,
+          valor: '15.00',
+          categoria: 'PAGAMENTO_MOTOBOY',
+          origemRecurso: 'GAVETA',
+          registradoEm: '2026-12-02T12:00:00-03:00',
+        },
+      ],
+    })
+    await abrirTelaDoDia(page)
+
+    // Estorna a venda em PIX pela tela do dia e encerra o caixa com o dinheiro exato.
+    const pix = page
+      .getByRole('region', { name: 'Movimentações do dia' })
+      .locator('li[data-id="4801"]')
+    await pix.getByRole('button', { name: 'Estornar' }).click()
+    await pix.getByRole('button', { name: 'Confirmar estorno' }).click()
+    await expect(pix).toContainText('Estornada em 03/12/2026 às 00:15')
+    await fecharCaixa(page, { contado: '65,00' })
+    await expect(page.getByText('Caixa encerrado. O novo dia já está em andamento.')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Histórico' }).click()
+    await expect(page.getByText('Carregando o histórico.')).toHaveCount(0)
+    const janela = await abrirDetalheDa(page, '02/12/2026')
+    await expect(janela.getByText('Exato', { exact: true })).toBeVisible()
+
+    const secao = movimentacoesDoDetalhe(page)
+    const linhas = secao.getByRole('listitem')
+    await expect(linhas).toHaveCount(3)
+    await expect(linhas.nth(0)).toContainText('Pagamento de Motoboy · Dinheiro da gaveta')
+    await expect(linhas.nth(1)).toContainText('iFood · PIX')
+    await expect(linhas.nth(1)).toContainText('Estornada em 03/12/2026 às 00:15')
+    await expect(linhas.nth(1).getByText('Estornada', { exact: true })).toBeVisible()
+    await expect(linhas.nth(2)).toContainText('Recebido R$ 100,00, troco R$ 20,00')
+    await expect(linhas.nth(0)).not.toContainText('Estornada')
+    await expect(linhas.nth(2)).not.toContainText('Estornada')
+    await expect(secao.getByRole('button')).toHaveCount(0)
+    await expect(janela.getByRole('button', { name: 'Estornar' })).toHaveCount(0)
+
+    const valores = Object.fromEntries(await valoresDoDetalhe(janela))
+    expect(valores['Total de entradas']).toBe('R$ 80,00')
+    expect(valores['Vendas em dinheiro']).toBe('R$ 80,00')
+    expect(valores['Recebimentos digitais']).toBe('R$ 0,00')
+    expect(valores['Esperado em gaveta']).toBe('R$ 65,00')
+
+    if (celular) {
+      await linhas.nth(2).scrollIntoViewIfNeeded()
+      await expect(linhas.nth(2)).toBeInViewport()
+      await janelaCabeNaTela(page, janela)
+    }
+    await semRolagemHorizontal(page)
+  })
+
+  test('o dia encerrado sem lançamentos mostra a mensagem e os totais zerados', async ({
+    page,
+  }) => {
+    await prepararApi(page, {
+      dia: criarDia({ id: 18 }),
+      encerrados: diasSemLancamentos(1),
+    })
+    await abrirHistoricoCarregado(page)
+
+    const janela = await abrirDetalheDa(page, '01/10/2026')
+
+    const secao = movimentacoesDoDetalhe(page)
+    await expect(secao.getByText('Ainda não houve lançamentos neste dia.')).toBeVisible()
+    await expect(secao.getByRole('listitem')).toHaveCount(0)
+    const valores = Object.fromEntries(await valoresDoDetalhe(janela))
+    for (const rotulo of [
+      'Vendas em dinheiro',
+      'Recebimentos digitais',
+      'Total de entradas',
+      'Despesas',
+      'Sangrias',
+      'Resultado do dia',
+    ]) {
+      expect(valores[rotulo]).toBe('R$ 0,00')
+    }
   })
 }

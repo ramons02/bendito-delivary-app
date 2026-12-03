@@ -4,6 +4,7 @@ import { horaDoRegistro } from '../constants/movimentacoes.js'
 import { obterDetalhe } from '../services/detalheDiaService.js'
 import { formatarData, formatarHora, formatarMoedaTexto } from '../utils/formato.js'
 import EtiquetaDiferenca from './EtiquetaDiferenca.jsx'
+import ListaMovimentos from './ListaMovimentos.jsx'
 
 const FOCAVEIS =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -21,6 +22,9 @@ function textoDoValor(valor) {
  * de valer. Enquanto carrega, não mostra valores nem zeros. Na falha de rede
  * ou do servidor, avisa sem mover o foco e oferece tentar de novo; nas
  * recusas, mostra a mensagem recebida só com a volta ao histórico.
+ *
+ * As movimentações usam a listagem do dia em modo somente leitura, sem
+ * função de estorno: o dia encerrado nunca oferece Estornar.
  *
  * O foco vai para o título ao abrir e fica dentro da janela; `Voltar ao
  * histórico` e a tecla Esc chamam `onFechar`, e quem abriu devolve o foco.
@@ -168,6 +172,10 @@ export default function DetalheFechamento({ diaId, onFechar }) {
               </div>
             ))}
           </dl>
+        )}
+
+        {detalhe && (
+          <ListaMovimentos lista={{ estado: detalhe.estado, itens: detalhe.movimentacoes ?? [] }} />
         )}
 
         <div className="acoes">
