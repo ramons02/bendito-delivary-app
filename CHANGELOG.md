@@ -5,6 +5,9 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 ## Não lançado
 
 ### Adicionado
+* Fechamento do caixa com conferência cega: o botão Fechar o caixa do dia, junto do painel, abre a janela de contagem com o dinheiro contado na gaveta e o troco que já estava na gaveta (opcional), sem mostrar o valor esperado. Depois de Conferir, a janela mostra Sobra de caixa, Falta de caixa ou Caixa batendo certinho, o esperado e o contado vindos do servidor, com Recontar, Cancelar e Confirmar fechamento.
+* A confirmação envia os valores da última conferência. Se os lançamentos mudaram no meio, a janela volta à contagem com os valores e a mensagem; as recusas de dia fecham a janela e levam ao dia em andamento; as falhas de rede avisam sem fechar a janela, e os botões ficam desabilitados durante o pedido.
+* O botão de fechar fica indisponível, com Não há lançamentos para fechar., até a primeira movimentação do dia, sabida pelo dia atual, pelo lançamento registrado ou pela listagem. Abrir a janela fecha a confirmação de estorno que estiver aberta, sem estornar.
 * Movimentações do dia na tela do dia, ao lado dos formulários de venda e de saída: todas as vendas e saídas, da mais recente para a mais antiga, com o horário do registro, o tipo, o canal e a forma de pagamento ou a categoria e a origem do recurso, a descrição, o valor (Saiu na saída) e, na venda em dinheiro com troco, o valor recebido e o troco. A movimentação estornada continua na lista, marcada como Estornada, com a data e a hora do estorno.
 * Estorno de uma movimentação lançada por engano, pelo botão Estornar da própria linha, só nas não estornadas e com o dia em andamento: a confirmação aparece na linha, com Confirmar estorno e Cancelar, uma linha por vez, e Cancelar não envia nada. Depois do estorno a linha fica marcada com a data e a hora e a listagem e o painel são pedidos de novo, sem recarregar a página.
 * Recusas do estorno: dia encerrado ou não encontrado relê o dia em andamento uma única vez, junto com o painel e a listagem; movimentação não encontrada ou já estornada avisa, fecha a confirmação e atualiza a listagem; falha de rede ou do servidor avisa que não foi possível estornar e mantém a confirmação aberta para tentar de novo. O toque duplo em Confirmar estorno envia um único pedido.
@@ -27,4 +30,5 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 * O valor recebido é validado antes do envio, com as mesmas mensagens da API, vai para a API só na venda em dinheiro e é descartado ao trocar a forma de pagamento e depois de uma venda registrada. O troco nunca é enviado.
 
 ### Alterado
+* A confirmação simples de encerramento do caixa dá lugar à janela de conferência cega, e `encerrarDia` passa a receber os valores da conferência. A conversão da vírgula dos valores fica em `utils/valor.js`.
 * O início do dia passa a ser mostrado como dd/mm/aaaa hh:mm junto dos totais, e a quantidade de lançamentos do dia passa para o topo da tela.

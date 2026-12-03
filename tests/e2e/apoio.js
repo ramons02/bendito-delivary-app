@@ -85,7 +85,7 @@ function recebimentoEmDinheiro(corpo) {
  * Substitui a API por respostas controladas. A tela usa caminhos relativos, então
  * os testes de tela não precisam de banco nem do back-end ligado.
  *
- * `responderVenda`, `responderSaida`, `responderEncerramento` e `responderResumo`
+ * `responderVenda`, `responderSaida`, `responderEncerramento`, `responderConferencia` e `responderResumo`
  * permitem simular recusas e atrasos: recebem a tentativa e o estado, e devolvem
  * a resposta pronta quando querem interceptar. Sem resposta devolvida, a
  * simulação segue o caminho de sucesso.
@@ -106,6 +106,7 @@ export async function prepararApi(
     responderVenda,
     responderSaida,
     responderEncerramento,
+    responderConferencia,
     responderResumo,
     responderListagem,
     responderEstorno,
@@ -121,6 +122,7 @@ export async function prepararApi(
     vendas: [...vendas],
     leiturasDoDia: 0,
     encerramentos: 0,
+    conferencias: [],
     pedidosResumo: [],
     pedidosListagem: [],
     estornos: [],
@@ -143,54 +145,27 @@ export async function prepararApi(
       return rota.fulfill(json({ itens: estado.encerrados }))
     }
 
+    if (metodo === 'POST' && caminho === '/api/v1/dias/atual/conferir') {
+      const corpo = requisicao.postDataJSON() ?? {}
+      estado.conferencias.push(corpo)
+      if (responderConferencia) {
+        const resposta = await responderConferencia({ corpo, estado, rota })
+        if (resposta === 'abortada') return undefined
+        if (resposta) return rota.fulfill(resposta)
+      }
+      return rota.fulfill(fechamentoSimulado(estado, corpo, { encerrar: false }))
+    }
+
     if (metodo === 'POST' && caminho === '/api/v1/dias/atual/encerrar') {
       estado.encerramentos += 1
       const corpo = requisicao.postDataJSON() ?? {}
 
       if (responderEncerramento) {
         const resposta = await responderEncerramento({ corpo, estado, rota })
+        if (resposta === 'abortada') return undefined
         if (resposta) return rota.fulfill(resposta)
       }
-
-      const diaId = Number(corpo.diaId)
-      if (!Number.isFinite(diaId)) {
-        return rota.fulfill(
-          json({ sucesso: false, mensagem: 'Informe o dia que está sendo encerrado.' }, 422)
-        )
-      }
-      if (diaId !== Number(estado.dia.id)) {
-        return rota.fulfill(
-          json(
-            {
-              sucesso: false,
-              mensagem:
-                'Este dia já foi encerrado. A tela foi atualizada para o dia em andamento.',
-            },
-            422
-          )
-        )
-      }
-      if (Number(estado.dia.totalLancamentos) === 0) {
-        return rota.fulfill(
-          json(
-            {
-              sucesso: false,
-              mensagem: 'Este dia não tem movimentações e não pode ser encerrado.',
-            },
-            422
-          )
-        )
-      }
-
-      const encerrado = {
-        ...estado.dia,
-        estado: 'ENCERRADO',
-        encerradoEm: '2026-12-02T23:48:12-03:00',
-      }
-      const novo = criarDia({ id: Number(estado.dia.id) + 1, horaInicio: '23:48:12' })
-      estado.dia = novo
-      estado.encerrados = [encerrado, ...estado.encerrados]
-      return rota.fulfill(json({ diaEncerrado: encerrado, diaEmAndamento: novo }))
+      return rota.fulfill(fechamentoSimulado(estado, corpo, { encerrar: true }))
     }
 
     const pedidoResumo = /^\/api\/v1\/dias\/([^/]+)\/resumo$/.exec(caminho)
@@ -296,6 +271,120 @@ export async function prepararApi(
   })
 
   return estado
+}
+
+const MENSAGENS_FECHAMENTO_SIMULADO = {
+  DIA_ID: 'Informe o dia que está sendo encerrado.',
+  CONTADO_INVALIDO: 'Informe o valor contado na gaveta.',
+  CASAS: 'Use no máximo duas casas decimais.',
+  CONTADO_TETO: 'O valor contado deve ser de no máximo R$ 999.999,99.',
+  TROCO_INVALIDO: 'Informe um valor válido ou deixe em branco.',
+  TROCO_TETO: 'O troco que estava na gaveta deve ser de no máximo R$ 999.999,99.',
+  ESPERADO_INVALIDO: 'Confira o caixa antes de confirmar o fechamento.',
+  DESATUALIZADA: 'Os lançamentos do dia mudaram depois da conferência. Confira o caixa de novo.',
+  DIA_JA_ENCERRADO: 'Este dia já foi encerrado. A tela foi atualizada para o dia em andamento.',
+  SEM_MOVIMENTACOES: 'Este dia não tem movimentações e não pode ser encerrado.',
+}
+
+const FORMATO_VALOR = /^-?\d+(\.\d*)?$/
+
+/** Valor da conferência em centavos, ou a recusa de campo na ordem do servidor. */
+function valorDoFechamento(texto, campo, { obrigatorio, invalido, teto, negativo = false }) {
+  const valor = String(texto ?? '').trim()
+  if (!valor) return obrigatorio ? { recusa: recusaDeCampo(campo, invalido) } : { centavos: 0 }
+  if (!FORMATO_VALOR.test(valor)) return { recusa: recusaDeCampo(campo, invalido) }
+  if ((valor.split('.')[1] ?? '').length > 2) {
+    return { recusa: recusaDeCampo(campo, teto ? MENSAGENS_FECHAMENTO_SIMULADO.CASAS : invalido) }
+  }
+  const centavosValor = centavos(valor)
+  if (!negativo && centavosValor < 0) return { recusa: recusaDeCampo(campo, invalido) }
+  if (teto && centavosValor > 99999999) return { recusa: recusaDeCampo(campo, teto) }
+  return { centavos: centavosValor }
+}
+
+/** Dinheiro em gaveta do dia em centavos, como o resumo da API: vendas em dinheiro menos saídas da gaveta. */
+function dinheiroEmGavetaSimulado(estado, diaId) {
+  const vendas = estado.vendas.filter((item) => Number(item.diaId) === diaId && !item.estornadoEm)
+  const saidas = estado.saidas.filter((item) => Number(item.diaId) === diaId && !item.estornadoEm)
+  return (
+    somarCentavos(vendas.filter((item) => item.formaPagamento === 'DINHEIRO')) -
+    somarCentavos(saidas.filter((item) => item.origemRecurso === 'GAVETA'))
+  )
+}
+
+function temMovimentacaoSimulada(estado, diaId) {
+  return (
+    Number(estado.dia.totalLancamentos) > 0 ||
+    estado.vendas.some((item) => Number(item.diaId) === diaId) ||
+    estado.saidas.some((item) => Number(item.diaId) === diaId)
+  )
+}
+
+/**
+ * Conferência e encerramento com a mesma ordem de verificações da API (HU-008):
+ * diaId, contado, troco, esperado (só no encerramento), existência do dia, dia
+ * em andamento, dia com movimentações e, só no encerramento, a conferência
+ * atualizada. A conferência não grava nada.
+ */
+export function fechamentoSimulado(estado, corpo, { encerrar }) {
+  const M = MENSAGENS_FECHAMENTO_SIMULADO
+  const diaIdTexto = String(corpo.diaId ?? '').trim()
+  if (!diaIdTexto) return recusaDeCampo('diaId', M.DIA_ID)
+
+  const contado = valorDoFechamento(corpo.valorContado, 'valorContado', {
+    obrigatorio: true,
+    invalido: M.CONTADO_INVALIDO,
+    teto: M.CONTADO_TETO,
+  })
+  if (contado.recusa) return contado.recusa
+  const troco = valorDoFechamento(corpo.trocoInicial, 'trocoInicial', {
+    obrigatorio: false,
+    invalido: M.TROCO_INVALIDO,
+    teto: M.TROCO_TETO,
+  })
+  if (troco.recusa) return troco.recusa
+  let esperadoEnviado = null
+  if (encerrar) {
+    const esperado = valorDoFechamento(corpo.valorEsperado, 'valorEsperado', {
+      obrigatorio: true,
+      invalido: M.ESPERADO_INVALIDO,
+      negativo: true,
+    })
+    if (esperado.recusa) return esperado.recusa
+    esperadoEnviado = esperado.centavos
+  }
+
+  const diaId = /^\d+$/.test(diaIdTexto) ? Number(diaIdTexto) : NaN
+  const existe = [estado.dia, ...estado.encerrados].some((item) => Number(item.id) === diaId)
+  if (!existe) return json({ sucesso: false, mensagem: 'Dia não encontrado.' }, 404)
+  if (diaId !== Number(estado.dia.id)) return json({ sucesso: false, mensagem: M.DIA_JA_ENCERRADO }, 422)
+  if (!temMovimentacaoSimulada(estado, diaId)) {
+    return json({ sucesso: false, mensagem: M.SEM_MOVIMENTACOES }, 422)
+  }
+
+  const esperado = dinheiroEmGavetaSimulado(estado, diaId) + troco.centavos
+  const diferenca = contado.centavos - esperado
+  const situacao = diferenca > 0 ? 'SOBRA' : diferenca < 0 ? 'FALTA' : 'EXATO'
+  const valores = {
+    trocoInicial: deCentavos(troco.centavos),
+    valorEsperado: deCentavos(esperado),
+    valorContado: deCentavos(contado.centavos),
+    diferenca: deCentavos(diferenca),
+    situacao,
+  }
+  if (!encerrar) return json({ diaId, ...valores })
+
+  if (esperadoEnviado !== esperado) return json({ sucesso: false, mensagem: M.DESATUALIZADA }, 422)
+  const encerrado = {
+    ...estado.dia,
+    estado: 'ENCERRADO',
+    encerradoEm: '2026-12-02T23:48:12-03:00',
+    ...valores,
+  }
+  const novo = criarDia({ id: Number(estado.dia.id) + 1, horaInicio: '23:48:12' })
+  estado.dia = novo
+  estado.encerrados = [encerrado, ...estado.encerrados]
+  return json({ diaEncerrado: encerrado, diaEmAndamento: novo })
 }
 
 /** Data e hora do próximo registro: 12:00, 12:01, e assim por diante. */
