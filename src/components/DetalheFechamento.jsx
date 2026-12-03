@@ -1,0 +1,191 @@
+import { useEffect, useRef, useState } from 'react'
+import { STATUS_RECUSA_DETALHE, TEXTOS_DETALHE, VALORES_DETALHE } from '../constants/detalhe.js'
+import { horaDoRegistro } from '../constants/movimentacoes.js'
+import { obterDetalhe } from '../services/detalheDiaService.js'
+import { formatarData, formatarHora, formatarMoedaTexto } from '../utils/formato.js'
+import EtiquetaDiferenca from './EtiquetaDiferenca.jsx'
+
+const FOCAVEIS =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/** Valor da lista, só formatado; o nulo do fechamento é `Não registrado`. */
+function textoDoValor(valor) {
+  if (valor === null || valor === undefined) return TEXTOS_DETALHE.NAO_REGISTRADO
+  return formatarMoedaTexto(valor)
+}
+
+/**
+ * Janela de detalhe de um dia encerrado, somente leitura, aberta por cima do
+ * histórico. Pede o detalhe ao abrir e só aplica a resposta do último pedido
+ * do dia aberto: ao fechar, ou ao trocar de dia, a resposta em andamento deixa
+ * de valer. Enquanto carrega, não mostra valores nem zeros. Na falha de rede
+ * ou do servidor, avisa sem mover o foco e oferece tentar de novo; nas
+ * recusas, mostra a mensagem recebida só com a volta ao histórico.
+ *
+ * O foco vai para o título ao abrir e fica dentro da janela; `Voltar ao
+ * histórico` e a tecla Esc chamam `onFechar`, e quem abriu devolve o foco.
+ * Os valores chegam prontos do servidor e a tela só os formata.
+ */
+export default function DetalheFechamento({ diaId, onFechar }) {
+  const [resposta, setResposta] = useState(null)
+  const [tentativa, setTentativa] = useState(0)
+  const [tentando, setTentando] = useState(false)
+  const ultimoPedido = useRef(0)
+  const janela = useRef(null)
+  const titulo = useRef(null)
+  const fechar = useRef(onFechar)
+
+  useEffect(() => {
+    fechar.current = onFechar
+  })
+
+  useEffect(() => {
+    titulo.current?.focus()
+  }, [])
+
+  useEffect(() => {
+    const numero = ultimoPedido.current + 1
+    ultimoPedido.current = numero
+    let ativo = true
+    const vigente = () => ativo && ultimoPedido.current === numero
+
+    obterDetalhe(diaId)
+      .then((detalhe) => {
+        if (!vigente()) return
+        setResposta({ diaId, fase: 'pronto', detalhe })
+      })
+      .catch((falha) => {
+        if (!vigente()) return
+        if (STATUS_RECUSA_DETALHE.includes(falha?.status)) {
+          setResposta({ diaId, fase: 'recusa', mensagem: falha.message })
+        } else {
+          setResposta({ diaId, fase: 'falha' })
+        }
+      })
+      .finally(() => {
+        if (vigente()) setTentando(false)
+      })
+
+    // Ao fechar a janela ou trocar de dia, a resposta deste pedido deixa de valer.
+    return () => {
+      ativo = false
+    }
+  }, [diaId, tentativa])
+
+  useEffect(() => {
+    const aoTeclar = (evento) => {
+      if (evento.key === 'Escape') {
+        evento.preventDefault()
+        fechar.current?.()
+        return
+      }
+      if (evento.key !== 'Tab' || !janela.current) return
+      const focaveis = [...janela.current.querySelectorAll(FOCAVEIS)]
+      if (focaveis.length === 0) {
+        evento.preventDefault()
+        titulo.current?.focus()
+        return
+      }
+      const primeiro = focaveis[0]
+      const ultimo = focaveis[focaveis.length - 1]
+      const atual = document.activeElement
+      const dentro = focaveis.includes(atual)
+      if (evento.shiftKey && (atual === primeiro || !dentro)) {
+        evento.preventDefault()
+        ultimo.focus()
+      } else if (!evento.shiftKey && (atual === ultimo || !dentro)) {
+        evento.preventDefault()
+        primeiro.focus()
+      }
+    }
+    document.addEventListener('keydown', aoTeclar)
+    return () => document.removeEventListener('keydown', aoTeclar)
+  }, [])
+
+  const tentarDeNovo = () => {
+    setTentando(true)
+    setTentativa((valor) => valor + 1)
+  }
+
+  // A resposta guardada só vale para o dia pedido; outro dia começa carregando.
+  const atual = resposta?.diaId === diaId ? resposta : { fase: 'carregando' }
+  const detalhe = atual.fase === 'pronto' ? atual.detalhe : null
+  const fechamento = detalhe?.fechamento ?? {}
+
+  return (
+    <div className="modal-fundo">
+      <div
+        ref={janela}
+        className="modal modal-largo detalhe-caixa"
+        role="dialog"
+        aria-modal="true"
+        aria-label={TEXTOS_DETALHE.TITULO_JANELA}
+      >
+        <div className="modal-topo">
+          <div>
+            <h2 className="titulo-script" ref={titulo} tabIndex={-1}>
+              {detalhe
+                ? `${TEXTOS_DETALHE.VENDAS_DE} ${formatarData(detalhe.dataInicio)}`
+                : TEXTOS_DETALHE.TITULO_JANELA}
+            </h2>
+            {detalhe && (
+              <p className="texto-suave">
+                {`${TEXTOS_DETALHE.DIA_INICIADO_AS} ${formatarHora(detalhe.horaInicio)} ${
+                  TEXTOS_DETALHE.E_FECHADO_AS
+                } ${horaDoRegistro(detalhe.encerradoEm)}`}
+              </p>
+            )}
+          </div>
+          {detalhe && (
+            <EtiquetaDiferenca diferenca={fechamento.diferenca} situacao={fechamento.situacao} />
+          )}
+        </div>
+
+        {atual.fase === 'carregando' && (
+          <p className="texto-suave" role="status">
+            {TEXTOS_DETALHE.CARREGANDO}
+          </p>
+        )}
+
+        {atual.fase === 'falha' && (
+          <p className="aviso-erro" role="alert">
+            {TEXTOS_DETALHE.FALHA}
+          </p>
+        )}
+
+        {atual.fase === 'recusa' && (
+          <p className="aviso-erro" role="alert">
+            {atual.mensagem}
+          </p>
+        )}
+
+        {detalhe && (
+          <dl className="lista-def grade-def">
+            {VALORES_DETALHE.map(({ rotulo, bloco, campo }) => (
+              <div key={rotulo}>
+                <dt>{rotulo}</dt>
+                <dd>{textoDoValor(detalhe[bloco]?.[campo])}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+
+        <div className="acoes">
+          <button type="button" className="botao botao-contorno" onClick={() => onFechar?.()}>
+            {TEXTOS_DETALHE.VOLTAR}
+          </button>
+          {atual.fase === 'falha' && (
+            <button
+              type="button"
+              className="botao botao-principal"
+              onClick={tentarDeNovo}
+              disabled={tentando}
+            >
+              {TEXTOS_DETALHE.TENTAR_DE_NOVO}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
