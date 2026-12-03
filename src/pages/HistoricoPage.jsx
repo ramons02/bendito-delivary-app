@@ -1,91 +1,93 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import TabelaHistorico from '../components/TabelaHistorico.jsx'
+import TotaisPeriodo from '../components/TotaisPeriodo.jsx'
+import { TEXTOS_HISTORICO } from '../constants/historico.js'
 import { listarEncerrados } from '../services/diaService.js'
-import { formatarData, formatarDataHora, formatarHora, formatarMoeda } from '../utils/formato.js'
+
+const FILTRO_VAZIO = { dataInicial: '', dataFinal: '' }
 
 /**
- * Histórico mínimo: um dia encerrado por linha, somente leitura. A lista de
- * movimentações de cada dia fica para a consulta detalhada.
+ * Histórico de dias encerrados, somente leitura. A lista e os totais vêm
+ * prontos do servidor, do mesmo instante, e a tela só os formata. Cada pedido
+ * recebe um número crescente e só a resposta do mais recente é aplicada.
+ * Enquanto o pedido está em andamento, a tela mostra o carregamento no lugar
+ * dos totais e da lista, sem zeros nem valores de outro período. Na falha,
+ * avisa sem mover o foco e oferece repetir o último pedido.
  */
 export default function HistoricoPage() {
-  const [dias, setDias] = useState([])
+  const [filtro] = useState(FILTRO_VAZIO)
+  const [tentativa, setTentativa] = useState(0)
+  const [dados, setDados] = useState(null)
   const [carregando, setCarregando] = useState(true)
-  const [erro, setErro] = useState('')
+  const [falhou, setFalhou] = useState(false)
+  const ultimoPedido = useRef(0)
 
   useEffect(() => {
+    const numero = ultimoPedido.current + 1
+    ultimoPedido.current = numero
     let ativo = true
-    listarEncerrados()
+    const vigente = () => ativo && ultimoPedido.current === numero
+
+    setCarregando(true)
+    setDados(null)
+    listarEncerrados(filtro)
       .then((resposta) => {
-        if (ativo) setDias(resposta?.itens ?? [])
+        if (!vigente()) return
+        setDados(resposta)
+        setFalhou(false)
       })
-      .catch((falha) => {
-        if (ativo) setErro(falha.message)
+      .catch(() => {
+        if (!vigente()) return
+        setFalhou(true)
       })
       .finally(() => {
-        if (ativo) setCarregando(false)
+        if (vigente()) setCarregando(false)
       })
+
+    // Ao desmontar ou trocar de pedido, a resposta deste deixa de valer.
     return () => {
       ativo = false
     }
-  }, [])
+  }, [filtro, tentativa])
+
+  const temData = Boolean(filtro.dataInicial || filtro.dataFinal)
+  const itens = dados?.itens ?? []
+  const mensagemVazia = dados?.historicoVazio
+    ? TEXTOS_HISTORICO.HISTORICO_VAZIO
+    : TEXTOS_HISTORICO.PERIODO_SEM_DIAS
 
   return (
-    <section className="historico" aria-label="Histórico de dias encerrados">
-      <h1 className="titulo-script">Histórico</h1>
-      <p className="texto-suave">Dias encerrados, do fechamento mais recente para o mais antigo.</p>
+    <section className="historico" aria-label={TEXTOS_HISTORICO.REGIAO}>
+      {falhou && (
+        <div className="historico-falha">
+          <p className="aviso-erro" role="alert">
+            {TEXTOS_HISTORICO.FALHA}
+          </p>
+          <button
+            type="button"
+            className="botao botao-contorno"
+            disabled={carregando}
+            onClick={() => setTentativa((valor) => valor + 1)}
+          >
+            {TEXTOS_HISTORICO.TENTAR_DE_NOVO}
+          </button>
+        </div>
+      )}
 
-      {carregando && <p className="texto-suave">Carregando o histórico...</p>}
-
-      {!carregando && erro && (
-        <p className="aviso-erro" role="alert">
-          {erro}
+      {carregando && (
+        <p className="texto-suave" role="status">
+          {TEXTOS_HISTORICO.CARREGANDO}
         </p>
       )}
 
-      {!carregando && !erro && dias.length === 0 && (
-        <p className="vazio-bloco">Nenhum dia encerrado até agora.</p>
-      )}
-
-      {!carregando && !erro && dias.length > 0 && (
-        <div className="cartao tabela-rolagem">
-          <table className="tabela">
-            <thead>
-              <tr>
-                <th scope="col">Início</th>
-                <th scope="col">Encerramento</th>
-                <th scope="col" className="num">
-                  Lançamentos
-                </th>
-                <th scope="col" className="num">
-                  Entradas
-                </th>
-                <th scope="col" className="num">
-                  Despesas
-                </th>
-                <th scope="col" className="num">
-                  Sangrias
-                </th>
-                <th scope="col" className="num">
-                  Resultado
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {dias.map((dia) => (
-                <tr key={dia.id}>
-                  <td>
-                    {formatarData(dia.dataInicio)} às {formatarHora(dia.horaInicio)}
-                  </td>
-                  <td>{formatarDataHora(dia.encerradoEm)}</td>
-                  <td className="num">{Number(dia.totalLancamentos ?? 0)}</td>
-                  <td className="num">{formatarMoeda(dia.totalEntradas)}</td>
-                  <td className="num">{formatarMoeda(dia.totalDespesas)}</td>
-                  <td className="num">{formatarMoeda(dia.totalSangrias)}</td>
-                  <td className="num">{formatarMoeda(dia.resultado)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      {!carregando && !falhou && dados && (
+        <>
+          <TotaisPeriodo
+            titulo={temData ? TEXTOS_HISTORICO.TOTAIS_PERIODO : TEXTOS_HISTORICO.TOTAIS_TUDO}
+            totais={dados.totais}
+          />
+          <TabelaHistorico itens={itens} mensagemVazia={mensagemVazia} />
+        </>
       )}
     </section>
   )

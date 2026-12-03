@@ -3,7 +3,6 @@
  * fora daqui.
  */
 export const TEXTOS_HISTORICO = {
-  TITULO: 'Histórico',
   REGIAO: 'Histórico de dias encerrados',
   FILTRO: 'Filtro por período',
   DE: 'De',
