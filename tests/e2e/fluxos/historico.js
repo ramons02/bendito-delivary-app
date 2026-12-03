@@ -287,7 +287,8 @@ export function testesHistoricoLista() {
     const historico = page.getByRole('region', { name: 'Histórico de dias encerrados' })
     await expect(historico.getByRole('button', { name: ACOES_DE_ESCRITA })).toHaveCount(0)
     await expect(page.getByRole('table').getByRole('button')).toHaveCount(0)
-    await expect(historico.getByRole('textbox')).toHaveCount(0)
+    // Os únicos campos são as datas do filtro, que não alteram nenhum dia.
+    await expect(historico.locator('input:not([type="date"]), textarea, select')).toHaveCount(0)
     await expect(historico).not.toContainText(/[‒–—―]/)
   })
 }
@@ -335,5 +336,170 @@ export function testesHistoricoMuitosDias() {
     }))
     expect(larguras.conteudo).toBeGreaterThan(larguras.visivel)
     await semRolagemHorizontal(page)
+  })
+}
+
+const TOTAIS_PERIODO = 'Totais do período escolhido'
+
+/** Datas preenchidas do último pedido do histórico, como chegaram ao servidor. */
+function ultimoPedido(estado) {
+  const filtro = estado.pedidosHistorico[estado.pedidosHistorico.length - 1]
+  return Object.fromEntries(Object.entries(filtro).filter(([, valor]) => valor !== null))
+}
+
+async function preencherPeriodo(page, { de, ate } = {}) {
+  if (de !== undefined) await page.getByLabel('De', { exact: true }).fill(de)
+  if (ate !== undefined) await page.getByLabel('Até', { exact: true }).fill(ate)
+}
+
+async function datasDasLinhas(page) {
+  return linhasDoHistorico(page).locator('td:first-child')
+}
+
+/** Cada elemento cabe na largura da janela. */
+async function cabeNaTela(page, locator) {
+  const largura = page.viewportSize().width
+  const caixa = await locator.boundingBox()
+  expect(caixa.x).toBeGreaterThanOrEqual(0)
+  expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura)
+}
+
+/**
+ * Filtro por período (HU-009, cenários 7 a 10 e 12 do guia rápido): as duas
+ * datas, uma data só, limpar o filtro, período sem dias, datas invertidas,
+ * filtro pela data de início, respostas fora de ordem e troca de aba.
+ */
+export function testesHistoricoFiltro({ celular = false } = {}) {
+  test('filtra pelas duas datas com os totais do período escolhido', async ({ page }) => {
+    const estado = await prepararApi(page, {
+      dia: criarDia({ id: 18 }),
+      encerrados: MASSA_PADRAO,
+    })
+    await abrirHistoricoCarregado(page)
+
+    await preencherPeriodo(page, { de: '2026-11-29', ate: '2026-11-30' })
+
+    await expect(await datasDasLinhas(page)).toHaveText(['30/11/2026', '29/11/2026'])
+    expect(ultimoPedido(estado)).toEqual({ dataInicial: '2026-11-29', dataFinal: '2026-11-30' })
+    await conferirTotais(page, TOTAIS_PERIODO, [
+      ['Dias', '2'],
+      ['Entradas', 'R$ 1.452,50'],
+      ['Despesas', 'R$ 215,50'],
+      ['Sangrias', 'R$ 50,00'],
+      ['Resultado', 'R$ 1.237,00'],
+    ])
+    if (celular) {
+      await cabeNaTela(page, page.getByLabel('De', { exact: true }))
+      await cabeNaTela(page, page.getByLabel('Até', { exact: true }))
+      await cabeNaTela(page, page.getByRole('button', { name: 'Limpar filtro' }))
+    }
+    await semRolagemHorizontal(page)
+  })
+
+  test('uma data só deixa o período aberto e Limpar filtro volta a todo o histórico', async ({
+    page,
+  }) => {
+    const estado = await prepararApi(page, {
+      dia: criarDia({ id: 18 }),
+      encerrados: MASSA_PADRAO,
+    })
+    await abrirHistoricoCarregado(page)
+    await expect(page.getByRole('button', { name: 'Limpar filtro' })).toHaveCount(0)
+
+    await preencherPeriodo(page, { de: '2026-11-29' })
+    await expect(await datasDasLinhas(page)).toHaveText(['30/11/2026', '29/11/2026'])
+    expect(ultimoPedido(estado)).toEqual({ dataInicial: '2026-11-29' })
+
+    await page.getByRole('button', { name: 'Limpar filtro' }).click()
+    await expect(page.getByLabel('De', { exact: true })).toHaveValue('')
+    await expect(page.getByLabel('Até', { exact: true })).toHaveValue('')
+    await expect(page.getByRole('button', { name: 'Limpar filtro' })).toHaveCount(0)
+    await expect(linhasDoHistorico(page)).toHaveCount(4)
+    await conferirTotais(page, TOTAIS_TUDO, TOTAIS_DA_MASSA)
+    expect(ultimoPedido(estado)).toEqual({})
+
+    await preencherPeriodo(page, { ate: '2026-11-28' })
+    await expect(await datasDasLinhas(page)).toHaveText(['28/11/2026', '20/11/2026'])
+    expect(ultimoPedido(estado)).toEqual({ dataFinal: '2026-11-28' })
+  })
+
+  test('período sem dias e datas invertidas mostram a mensagem e os totais zerados', async ({
+    page,
+  }) => {
+    await prepararApi(page, { dia: criarDia({ id: 18 }), encerrados: MASSA_PADRAO })
+    await abrirHistoricoCarregado(page)
+
+    await preencherPeriodo(page, { de: '2026-10-01', ate: '2026-10-31' })
+    await expect(page.getByText('Não há dias encerrados no período escolhido.')).toBeVisible()
+    await conferirTotais(page, TOTAIS_PERIODO, TOTAIS_ZERADOS)
+
+    await preencherPeriodo(page, { de: '2026-11-30', ate: '2026-11-20' })
+    await expect(page.getByText('Não há dias encerrados no período escolhido.')).toBeVisible()
+    await expect(page.getByRole('table')).toHaveCount(0)
+    await conferirTotais(page, TOTAIS_PERIODO, TOTAIS_ZERADOS)
+  })
+
+  test('filtra pela data de início, não pela do encerramento', async ({ page }) => {
+    await prepararApi(page, { dia: criarDia({ id: 18 }), encerrados: MASSA_PADRAO })
+    await abrirHistoricoCarregado(page)
+
+    await preencherPeriodo(page, { de: '2026-11-29', ate: '2026-11-29' })
+    await expect(await datasDasLinhas(page)).toHaveText(['29/11/2026'])
+
+    await preencherPeriodo(page, { de: '2026-11-28', ate: '2026-11-28' })
+    await expect(await datasDasLinhas(page)).toHaveText(['28/11/2026'])
+    expect((await celulasDaLinha(linhasDoHistorico(page).first())).slice(1, 3)).toEqual([
+      '19:40',
+      '00:30',
+    ])
+  })
+
+  test('aplica só a resposta do filtro mais recente', async ({ page }) => {
+    const antigo = portao()
+    await prepararApi(page, {
+      dia: criarDia({ id: 18 }),
+      encerrados: MASSA_PADRAO,
+      responderHistorico: async ({ filtro }) => {
+        if (filtro.dataInicial === '2026-11-20') await antigo.aberto
+        return undefined
+      },
+    })
+    await abrirHistoricoCarregado(page)
+
+    await preencherPeriodo(page, { de: '2026-11-20' })
+    await expect(page.getByText(CARREGANDO)).toBeVisible()
+    await preencherPeriodo(page, { de: '2026-11-30' })
+    await expect(await datasDasLinhas(page)).toHaveText(['30/11/2026'])
+
+    // Espera a resposta antiga voltar antes de conferir que ela não foi aplicada.
+    const respostaAntiga = page.waitForResponse((resposta) =>
+      resposta.url().includes('dataInicial=2026-11-20')
+    )
+    antigo.liberar()
+    await respostaAntiga
+    await expect(await datasDasLinhas(page)).toHaveText(['30/11/2026'])
+    await expect(page.getByLabel('De', { exact: true })).toHaveValue('2026-11-30')
+  })
+
+  test('ao trocar de aba o filtro é descartado e a lista volta sem filtro', async ({ page }) => {
+    const estado = await prepararApi(page, {
+      dia: criarDia({ id: 18 }),
+      encerrados: MASSA_PADRAO,
+    })
+    await abrirHistoricoCarregado(page)
+    await preencherPeriodo(page, { de: '2026-11-29', ate: '2026-11-30' })
+    await expect(linhasDoHistorico(page)).toHaveCount(2)
+
+    await page.getByRole('button', { name: 'Vendas do dia' }).click()
+    await expect(page.getByRole('form', { name: 'Registrar venda' })).toBeVisible()
+    const pedidosAntes = estado.pedidosHistorico.length
+    await page.getByRole('button', { name: 'Histórico' }).click()
+
+    await expect(page.getByLabel('De', { exact: true })).toHaveValue('')
+    await expect(page.getByLabel('Até', { exact: true })).toHaveValue('')
+    await expect(linhasDoHistorico(page)).toHaveCount(4)
+    await conferirTotais(page, TOTAIS_TUDO, TOTAIS_DA_MASSA)
+    expect(estado.pedidosHistorico.length).toBeGreaterThan(pedidosAntes)
+    expect(ultimoPedido(estado)).toEqual({})
   })
 }
