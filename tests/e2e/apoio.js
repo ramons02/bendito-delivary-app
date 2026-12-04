@@ -756,7 +756,32 @@ export function estornoSimulado(estado, diaIdTexto, lancamentoIdTexto) {
     return json({ sucesso: false, mensagem: 'Esta movimentação já foi estornada.' }, 422)
   }
   item.estornadoEm = estado.instanteDoEstorno
+  estado.dia = totaisSemEstornado(estado.dia, item, Boolean(daVenda))
   return json(itemDaListagem(item, daVenda ? 'VENDA' : 'SAIDA'))
+}
+
+/**
+ * Totais do dia sem a movimentação estornada, como a API soma: a venda sai das
+ * entradas e do resultado, a sangria das sangrias e a despesa das despesas e do
+ * resultado. A contagem de lançamentos não muda, porque o estornado continua
+ * na listagem. O dia encerrado leva esses totais para o histórico.
+ */
+function totaisSemEstornado(dia, item, venda) {
+  if (venda) {
+    return {
+      ...dia,
+      totalEntradas: subtrair(dia.totalEntradas, item.valor),
+      resultado: subtrair(dia.resultado, item.valor),
+    }
+  }
+  if (item.categoria === 'SANGRIA') {
+    return { ...dia, totalSangrias: subtrair(dia.totalSangrias, item.valor) }
+  }
+  return {
+    ...dia,
+    totalDespesas: subtrair(dia.totalDespesas, item.valor),
+    resultado: somar(dia.resultado, item.valor),
+  }
 }
 
 const subtrair = (a, b) => (Number(a) - Number(b)).toFixed(2)
