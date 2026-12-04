@@ -20,6 +20,15 @@ afterEach(() => {
 })
 
 describe('obterResumo', () => {
+  // Desde a HU-013 todo pedido do caixa leva o cookie da sessão.
+  it('envia o pedido com o cookie da sessão', async () => {
+    fetch.mockResolvedValue(resposta(resumoDoExemplo()))
+
+    await obterResumo(17)
+
+    expect(fetch.mock.calls[0][1].credentials).toBe('include')
+  })
+
   it('pede o resumo do dia informado e devolve o corpo como veio', async () => {
     const exemplo = resumoDoExemplo()
     fetch.mockResolvedValue(resposta(exemplo))
