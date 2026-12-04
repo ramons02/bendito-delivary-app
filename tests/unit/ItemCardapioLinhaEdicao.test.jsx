@@ -172,7 +172,10 @@ describe('edição no próprio item', () => {
     expect(screen.queryByLabelText('Nome')).toBeNull()
     expect(salva).toHaveTextContent('R$ 9,50')
     expect(nomesDaLista()).toEqual(['Arroz doce', 'Marmita grande', 'Refrigerante lata'])
-    expect(within(salva).getByRole('button', { name: 'Editar' })).toHaveFocus()
+    // O foco volta num efeito depois da pintura: a linha pode chegar antes dele.
+    await vi.waitFor(() =>
+      expect(within(salva).getByRole('button', { name: 'Editar' })).toHaveFocus()
+    )
     expect(listar).toHaveBeenCalledTimes(1)
   })
 

@@ -44,12 +44,12 @@ export function testesCardapioCadastro({ celular = false } = {}) {
   }
 
   test.describe('cadastro do cardápio', () => {
-    test('a aba Cardápio fica entre Vendas do dia e Histórico', async ({ page }) => {
+    test('a aba Cardápio fica entre Pedidos e Histórico', async ({ page }) => {
       await prepararApi(page)
       await abrirCardapio(page)
 
       const abas = page.getByRole('navigation', { name: 'Seções' }).getByRole('button')
-      await expect(abas).toHaveText(['Vendas do dia', 'Cardápio', 'Histórico', 'Sair'])
+      await expect(abas).toHaveText(['Vendas do dia', 'Pedidos', 'Cardápio', 'Histórico', 'Sair'])
       await expect(page.getByRole('button', { name: 'Cardápio', exact: true })).toHaveAttribute(
         'aria-current',
         'page'

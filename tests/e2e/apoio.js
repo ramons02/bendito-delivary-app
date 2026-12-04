@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test'
 import { exportacaoDetalheSimulada, exportacaoListaSimulada } from './apoio/exportacao.js'
 import { atenderCardapio, criarEstadoCardapio } from './apoio/cardapio.js'
+import { atenderPedido } from './apoio/pedido.js'
 import { atenderSessao, criarEstadoSessao, recusaSemSessao } from './apoio/sessao.js'
 
 /**
@@ -110,6 +111,10 @@ function recebimentoEmDinheiro(corpo) {
  * `itensCardapio` semeia os itens do cardápio (HU-014), no formato que a API
  * devolve, e `responderCardapio` simula recusas, falhas e atrasos das rotas
  * do cardápio, cada pedido registrado em `estado.cardapio.pedidos`.
+ * O registro de pedido (HU-015) é simulado pelo contrato dele, com a venda
+ * ligada gravada em `vendas`; cada tentativa fica em `tentativasPedido`, os
+ * pedidos gravados em `pedidos`, e `responderPedido` simula recusas, falhas e
+ * atrasos da rota.
  */
 export async function prepararApi(
   page,
@@ -135,6 +140,7 @@ export async function prepararApi(
     responderSessao,
     itensCardapio = [],
     responderCardapio,
+    responderPedido,
   } = {}
 ) {
   const estado = {
@@ -157,6 +163,8 @@ export async function prepararApi(
     pedidosDetalhe: [],
     pedidosExportacao: [],
     hoje,
+    pedidos: [],
+    tentativasPedido: [],
     // Relógio da simulação: cada lançamento registrado recebe o minuto seguinte.
     registros: 0,
   }
@@ -171,6 +179,9 @@ export async function prepararApi(
     if (!estado.sessao.ativa) return rota.fulfill(recusaSemSessao())
 
     if (await atenderCardapio(rota, estado, responderCardapio)) return undefined
+    if (await atenderPedido(rota, estado, responderPedido, () => proximoRegistro(estado))) {
+      return undefined
+    }
 
     if (metodo === 'GET' && caminho === '/api/v1/dias/atual') {
       estado.leiturasDoDia += 1
