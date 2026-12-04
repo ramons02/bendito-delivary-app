@@ -269,7 +269,7 @@ export function testesCupomRegistro({ celular = false } = {}) {
 }
 
 /** Troca `window.print` por um registro do modo marcado no body a cada chamada. */
-async function registrarImpressoes(page) {
+export async function registrarImpressoes(page) {
   await page.addInitScript(() => {
     window.__impressoes = []
     window.print = () => {
@@ -278,10 +278,10 @@ async function registrarImpressoes(page) {
   })
 }
 
-const impressoes = (page) => page.evaluate(() => window.__impressoes)
+export const impressoes = (page) => page.evaluate(() => window.__impressoes)
 
 /** Fim da impressão, como o navegador avisa ao fechar a janela de impressão. */
-async function terminarImpressao(page) {
+export async function terminarImpressao(page) {
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
   await page.emulateMedia({ media: 'screen' })
 }

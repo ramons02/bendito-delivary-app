@@ -20,7 +20,11 @@ import {
 
 vi.mock('../../src/services/cardapioService.js', () => ({ listar: vi.fn() }))
 vi.mock('../../src/services/diaService.js', () => ({ buscarDiaAtual: vi.fn() }))
-vi.mock('../../src/services/pedidoService.js', () => ({ registrarPedido: vi.fn() }))
+vi.mock('../../src/services/pedidoService.js', () => ({
+  registrarPedido: vi.fn(),
+  listar: vi.fn(async (diaId) => ({ diaId, estado: 'EM_ANDAMENTO', itens: [] })),
+  cancelar: vi.fn(),
+}))
 
 const CARREGANDO = 'Carregando os itens do cardápio.'
 const FALHA = 'Não foi possível carregar o cardápio.'

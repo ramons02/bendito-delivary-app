@@ -25,3 +25,23 @@ export function buscarPedido(diaId, pedidoId) {
   const pedido = encodeURIComponent(String(pedidoId))
   return requisitar(`/api/v1/dias/${dia}/pedidos/${pedido}`)
 }
+
+/**
+ * Lista os pedidos do dia, cancelados inclusive, do mais recente para o mais
+ * antigo, e devolve `{ diaId, estado, itens }`. Só leitura. A falha chega como
+ * ErroApi, com o status e a mensagem do corpo (zero na falha de rede).
+ */
+export function listar(diaId) {
+  return requisitar(`/api/v1/dias/${encodeURIComponent(String(diaId))}/pedidos`)
+}
+
+/**
+ * Cancela o pedido do dia, o que estorna a venda ligada, e devolve o pedido
+ * cancelado. Vai sem corpo. A falha chega como ErroApi, com o status e a
+ * mensagem do corpo (zero na falha de rede).
+ */
+export function cancelar(diaId, pedidoId) {
+  const dia = encodeURIComponent(String(diaId))
+  const pedido = encodeURIComponent(String(pedidoId))
+  return requisitar(`/api/v1/dias/${dia}/pedidos/${pedido}/cancelamento`, { metodo: 'POST' })
+}

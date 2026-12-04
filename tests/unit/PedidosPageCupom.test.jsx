@@ -24,6 +24,8 @@ vi.mock('../../src/services/diaService.js', () => ({ buscarDiaAtual: vi.fn() }))
 vi.mock('../../src/services/pedidoService.js', () => ({
   registrarPedido: vi.fn(),
   buscarPedido: vi.fn(),
+  listar: vi.fn(async (diaId) => ({ diaId, estado: 'EM_ANDAMENTO', itens: [] })),
+  cancelar: vi.fn(),
 }))
 
 async function abrir() {
