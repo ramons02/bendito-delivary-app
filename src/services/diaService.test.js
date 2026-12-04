@@ -18,6 +18,15 @@ afterEach(() => {
 })
 
 describe('diaService', () => {
+  // Desde a HU-013 todo pedido do caixa leva o cookie da sessão.
+  it('envia o pedido com o cookie da sessão', async () => {
+    fetch.mockResolvedValue(resposta({ id: 17 }))
+
+    await buscarDiaAtual()
+
+    expect(fetch.mock.calls[0][1].credentials).toBe('include')
+  })
+
   it('lê o dia em andamento', async () => {
     fetch.mockResolvedValue(resposta({ id: 17, estado: 'EM_ANDAMENTO' }))
 

@@ -1,4 +1,6 @@
-const ENDERECO_API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+import { caminhoApi, requisicao } from './http.js'
+
+export { caminhoApi }
 
 /**
  * Erro devolvido pela API. O campo é reconhecido pelo prefixo `[campo]` que o
@@ -18,22 +20,15 @@ export class ErroApi extends Error {
   }
 }
 
-export function caminhoApi(caminho) {
-  return `${ENDERECO_API}${caminho}`
-}
-
+/**
+ * Pedido em JSON pelo cliente único `http.js`, que leva o cookie da sessão.
+ * Devolve o corpo lido; a falha chega como ErroApi, com o status preservado
+ * (zero na falha de rede).
+ */
 export async function requisitar(caminho, { metodo = 'GET', corpo } = {}) {
-  const temCorpo = corpo !== undefined
   let resposta
   try {
-    resposta = await fetch(caminhoApi(caminho), {
-      method: metodo,
-      headers: {
-        Accept: 'application/json',
-        ...(temCorpo ? { 'Content-Type': 'application/json' } : {}),
-      },
-      body: temCorpo ? JSON.stringify(corpo) : undefined,
-    })
+    resposta = await requisicao(caminho, { metodo, corpo })
   } catch {
     throw new ErroApi(0, {
       mensagem: 'Não foi possível falar com o servidor. Verifique a conexão e tente de novo.',

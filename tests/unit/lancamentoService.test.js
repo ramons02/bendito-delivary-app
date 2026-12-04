@@ -32,6 +32,15 @@ describe('valorParaApi', () => {
 })
 
 describe('registrarVenda', () => {
+  // Desde a HU-013 todo pedido do caixa leva o cookie da sessão.
+  it('envia o pedido com o cookie da sessão', async () => {
+    fetch.mockResolvedValue(resposta({ id: 1 }))
+
+    await registrarVenda(17, { valor: '10,00', canal: 'IFOOD', formaPagamento: 'PIX' })
+
+    expect(fetch.mock.calls[0][1].credentials).toBe('include')
+  })
+
   it('envia a venda com o tipo, o valor convertido e só os campos preenchidos', async () => {
     fetch.mockResolvedValue(resposta({ id: 4821 }, { status: 201 }))
 

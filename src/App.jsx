@@ -1,14 +1,149 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Cabecalho from './components/Cabecalho.jsx'
+import TelaEspera from './components/TelaEspera.jsx'
+import { MENSAGENS_SESSAO } from './constants/sessao.js'
 import DiaPage from './pages/DiaPage.jsx'
 import HistoricoPage from './pages/HistoricoPage.jsx'
+import LoginPage from './pages/LoginPage.jsx'
+import PaginaInicialPage from './pages/PaginaInicialPage.jsx'
+import { registrarAvisoSessaoPerdida } from './services/http.js'
+import { confirmar, sair as sairDoServidor } from './services/sessaoService.js'
+import { conferirSessaoComPrazo, decidirTelaDeEntrada } from './utils/telaDeEntrada.js'
+import './styles/login.css'
 
+// Maior espera aceita pelo setTimeout; a sessão dura bem menos que isso.
+const MAIOR_ESPERA_MS = 2 ** 31 - 1
+
+/**
+ * Escolhe a tela pelo estado `tela`: `confirmando` (tela de espera, enquanto a
+ * sessão é conferida), `inicio` (página inicial), `login` e `sistema`. Nenhum
+ * dado do caixa é pedido fora de `sistema`. Em `sistema`, um `401` de qualquer
+ * pedido do caixa, o fim do tempo da sessão e a página restaurada da memória
+ * sem sessão levam à página inicial, descartando os dados do caixa.
+ */
 export default function App() {
+  const [tela, setTela] = useState('confirmando')
+  const [abrirNaAncora, setAbrirNaAncora] = useState(false)
+  const [sessao, setSessao] = useState(null)
   const [aba, setAba] = useState('caixa')
+  const [saindo, setSaindo] = useState(false)
+  const [falhaSair, setFalhaSair] = useState('')
+  const telaAtual = useRef('confirmando')
+  const conferiuAoAbrir = useRef(false)
+
+  const mudarTela = useCallback((nova) => {
+    telaAtual.current = nova
+    setTela(nova)
+  }, [])
+
+  const irParaInicio = useCallback(() => {
+    setSessao(null)
+    setAbrirNaAncora(false)
+    setSaindo(false)
+    setFalhaSair('')
+    mudarTela('inicio')
+  }, [mudarTela])
+
+  const abrirSistema = useCallback(
+    (novaSessao) => {
+      setSessao(novaSessao)
+      setAba('caixa')
+      setSaindo(false)
+      setFalhaSair('')
+      mudarTela('sistema')
+    },
+    [mudarTela]
+  )
+
+  // Primeira decisão, uma única vez: a resposta só vale enquanto a tela ainda espera.
+  useEffect(() => {
+    if (conferiuAoAbrir.current) return
+    conferiuAoAbrir.current = true
+    conferirSessaoComPrazo(confirmar).then((resultado) => {
+      if (telaAtual.current !== 'confirmando') return
+      if (decidirTelaDeEntrada(resultado) === 'sistema') {
+        abrirSistema(resultado)
+      } else {
+        setAbrirNaAncora(true)
+        mudarTela('inicio')
+      }
+    })
+  }, [abrirSistema, mudarTela])
+
+  // Sessão perdida: qualquer 401 do caixa leva à página inicial.
+  useEffect(() => {
+    if (tela !== 'sistema') return undefined
+    return registrarAvisoSessaoPerdida(() => {
+      if (telaAtual.current === 'sistema') irParaInicio()
+    })
+  }, [tela, irParaInicio])
+
+  // Fim do tempo da sessão informado pelo servidor, sem depender do relógio do aparelho.
+  useEffect(() => {
+    if (tela !== 'sistema' || !sessao) return undefined
+    const espera = Math.min(Math.max(0, sessao.segundosRestantes) * 1000, MAIOR_ESPERA_MS)
+    const relogio = setTimeout(() => {
+      if (telaAtual.current === 'sistema') irParaInicio()
+    }, espera)
+    return () => clearTimeout(relogio)
+  }, [tela, sessao, irParaInicio])
+
+  // Página restaurada da memória do navegador: confirma a sessão de novo antes de mostrar o caixa.
+  useEffect(() => {
+    if (tela !== 'sistema') return undefined
+    const aoMostrar = (evento) => {
+      if (!evento.persisted || telaAtual.current !== 'sistema') return
+      mudarTela('confirmando')
+      conferirSessaoComPrazo(confirmar).then((resultado) => {
+        if (telaAtual.current !== 'confirmando') return
+        if (decidirTelaDeEntrada(resultado) === 'sistema') {
+          abrirSistema(resultado)
+        } else {
+          irParaInicio()
+        }
+      })
+    }
+    window.addEventListener('pageshow', aoMostrar)
+    return () => window.removeEventListener('pageshow', aoMostrar)
+  }, [tela, abrirSistema, irParaInicio, mudarTela])
+
+  const irParaLogin = useCallback(() => {
+    if (telaAtual.current === 'inicio') mudarTela('login')
+  }, [mudarTela])
+
+  const voltarAoInicio = useCallback(() => {
+    if (telaAtual.current !== 'login') return
+    setAbrirNaAncora(false)
+    mudarTela('inicio')
+  }, [mudarTela])
+
+  const sair = async () => {
+    if (saindo) return
+    setSaindo(true)
+    setFalhaSair('')
+    try {
+      await sairDoServidor()
+      if (telaAtual.current === 'sistema') irParaInicio()
+    } catch {
+      setFalhaSair(MENSAGENS_SESSAO.falhaSair)
+      setSaindo(false)
+    }
+  }
+
+  if (tela === 'confirmando') return <TelaEspera />
+  if (tela === 'inicio') {
+    return <PaginaInicialPage aoEntrar={irParaLogin} abrirNaAncora={abrirNaAncora} />
+  }
+  if (tela === 'login') return <LoginPage aoEntrar={abrirSistema} aoVoltar={voltarAoInicio} />
 
   return (
     <div className="app">
-      <Cabecalho aba={aba} onAba={setAba} />
+      <Cabecalho aba={aba} onAba={setAba} onSair={sair} saindo={saindo} />
+      {falhaSair && (
+        <p className="sair-falha" role="alert">
+          {falhaSair}
+        </p>
+      )}
       <main className="app-main">
         {aba === 'caixa' && <DiaPage />}
         {aba === 'historico' && <HistoricoPage />}

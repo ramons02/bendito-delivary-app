@@ -62,6 +62,17 @@ afterEach(() => {
 })
 
 describe('baixarCsvLista', () => {
+  // Desde a HU-013 o download leva o cookie da sessão.
+  it('envia o pedido com o cookie da sessão', async () => {
+    fetch.mockResolvedValue(sucesso('caixas-bendito-fogao.csv'))
+
+    await baixarCsvLista()
+    await baixarCsvDetalhe(17)
+
+    expect(fetch.mock.calls[0][1].credentials).toBe('include')
+    expect(fetch.mock.calls[1][1].credentials).toBe('include')
+  })
+
   it('pede a rota da lista sem parâmetros quando o filtro está vazio', async () => {
     fetch.mockResolvedValue(sucesso('caixas-bendito-fogao.csv'))
 

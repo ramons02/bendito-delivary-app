@@ -1,4 +1,10 @@
-export default function Cabecalho({ aba, onAba }) {
+import { TEXTO_SAIR } from '../constants/sessao.js'
+
+/**
+ * Cabeçalho do sistema, com as abas e o `Sair`, indisponível enquanto a saída
+ * está em andamento.
+ */
+export default function Cabecalho({ aba, onAba, onSair, saindo = false }) {
   return (
     <header className="cabecalho">
       <div className="cabecalho-marca">
@@ -24,6 +30,15 @@ export default function Cabecalho({ aba, onAba }) {
           onClick={() => onAba('historico')}
         >
           Histórico
+        </button>
+        <span className="usuario">Administrador</span>
+        <button
+          type="button"
+          className="botao botao-contorno botao-mini"
+          onClick={onSair}
+          disabled={saindo}
+        >
+          {TEXTO_SAIR}
         </button>
       </nav>
     </header>
