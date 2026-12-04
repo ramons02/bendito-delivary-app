@@ -258,8 +258,9 @@ export function testesCupomRegistro({ celular = false } = {}) {
         expect(texto).toContain(`Cliente: ${cliente}`)
         expect(texto).toContain(`Observação: ${observacao}`)
 
-        await janela.getByText('Feito no dia, feito com amor!').scrollIntoViewIfNeeded()
-        await expect(janela.getByText('Feito no dia, feito com amor!')).toBeInViewport()
+        const lema = janela.locator('.cupom').getByText('Feito no dia, feito com amor!')
+        await lema.scrollIntoViewIfNeeded()
+        await expect(lema).toBeInViewport()
         await botaoImprimir(janela).scrollIntoViewIfNeeded()
         await expect(botaoImprimir(janela)).toBeInViewport()
         await semRolagemHorizontal(page)

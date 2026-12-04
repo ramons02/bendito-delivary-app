@@ -291,13 +291,22 @@ export function testesComanda({ celular = false } = {}) {
         await expect(janela.locator('.cupom')).toBeVisible()
 
         const vistos = []
-        for (let vez = 0; vez < 8; vez += 1) {
+        for (let vez = 0; vez < 14; vez += 1) {
           await page.keyboard.press('Tab')
           const foco = await focoAtual(page)
           expect(foco.naJanela).toBe(true)
-          vistos.push(`${foco.papel} ${normalizar(foco.texto)}`)
+          vistos.push(`${foco.papel} ${normalizar(foco.texto)}`.trim())
         }
-        const volta = ['button Fechar', `button ${AMBOS}`, 'button Imprimir', 'tab Cupom']
+        // A seção WhatsApp (spec 021) fica entre a área do modelo e os botões.
+        const volta = [
+          'input',
+          'a Abrir no WhatsApp',
+          'button Copiar mensagem',
+          'button Fechar',
+          `button ${AMBOS}`,
+          'button Imprimir',
+          'tab Cupom',
+        ]
         expect(vistos).toEqual([...volta, ...volta])
         for (let vez = 0; vez < 4; vez += 1) {
           await page.keyboard.press('Shift+Tab')
