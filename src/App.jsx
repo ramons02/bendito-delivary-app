@@ -7,6 +7,7 @@ import DiaPage from './pages/DiaPage.jsx'
 import HistoricoPage from './pages/HistoricoPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
 import PaginaInicialPage from './pages/PaginaInicialPage.jsx'
+import PedidosPage from './pages/PedidosPage.jsx'
 import { registrarAvisoSessaoPerdida } from './services/http.js'
 import { confirmar, sair as sairDoServidor } from './services/sessaoService.js'
 import { conferirSessaoComPrazo, decidirTelaDeEntrada } from './utils/telaDeEntrada.js'
@@ -147,6 +148,7 @@ export default function App() {
       )}
       <main className="app-main">
         {aba === 'caixa' && <DiaPage />}
+        {aba === 'pedidos' && <PedidosPage />}
         {aba === 'cardapio' && <CardapioPage />}
         {aba === 'historico' && <HistoricoPage />}
       </main>
