@@ -69,3 +69,28 @@ export function decimalPositivo(valor) {
   if (texto.startsWith('-')) return false
   return /[1-9]/.test(texto)
 }
+
+const FORMATO_RESTAURANTE = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+/**
+ * Data e hora com fuso como "dd/mm/aaaa às hh:mm" no fuso do restaurante
+ * (`America/Sao_Paulo`), qualquer que seja o fuso do aparelho. Vazio quando a
+ * data não é válida.
+ */
+export function formatarDataHoraRestaurante(isoComFuso) {
+  if (!isoComFuso) return ''
+  const instante = new Date(isoComFuso)
+  if (Number.isNaN(instante.getTime())) return ''
+  const partes = Object.fromEntries(
+    FORMATO_RESTAURANTE.formatToParts(instante).map(({ type, value }) => [type, value])
+  )
+  return `${partes.day}/${partes.month}/${partes.year} às ${partes.hour}:${partes.minute}`
+}

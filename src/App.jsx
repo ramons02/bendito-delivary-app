@@ -3,6 +3,7 @@ import Cabecalho from './components/Cabecalho.jsx'
 import TelaEspera from './components/TelaEspera.jsx'
 import { MENSAGENS_SESSAO } from './constants/sessao.js'
 import CardapioPage from './pages/CardapioPage.jsx'
+import ConfiguracaoPage from './pages/ConfiguracaoPage.jsx'
 import DiaPage from './pages/DiaPage.jsx'
 import HistoricoPage from './pages/HistoricoPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
@@ -81,14 +82,16 @@ export default function App() {
   }, [tela, irParaInicio])
 
   // Fim do tempo da sessão informado pelo servidor, sem depender do relógio do aparelho.
+  // Depende só dos segundos, para a troca do usuário em Minha conta não reiniciar o prazo.
+  const segundosDaSessao = sessao ? sessao.segundosRestantes : null
   useEffect(() => {
-    if (tela !== 'sistema' || !sessao) return undefined
-    const espera = Math.min(Math.max(0, sessao.segundosRestantes) * 1000, MAIOR_ESPERA_MS)
+    if (tela !== 'sistema' || segundosDaSessao === null) return undefined
+    const espera = Math.min(Math.max(0, segundosDaSessao) * 1000, MAIOR_ESPERA_MS)
     const relogio = setTimeout(() => {
       if (telaAtual.current === 'sistema') irParaInicio()
     }, espera)
     return () => clearTimeout(relogio)
-  }, [tela, sessao, irParaInicio])
+  }, [tela, segundosDaSessao, irParaInicio])
 
   // Página restaurada da memória do navegador: confirma a sessão de novo antes de mostrar o caixa.
   useEffect(() => {
@@ -118,6 +121,11 @@ export default function App() {
     setAbrirNaAncora(false)
     mudarTela('inicio')
   }, [mudarTela])
+
+  // Troca do próprio usuário em Minha conta: a sessão passa a ter o usuário novo.
+  const aoTrocarUsuario = useCallback((usuario) => {
+    setSessao((atual) => (atual ? { ...atual, usuario } : atual))
+  }, [])
 
   const sair = async () => {
     if (saindo) return
@@ -151,6 +159,9 @@ export default function App() {
         {aba === 'pedidos' && <PedidosPage />}
         {aba === 'cardapio' && <CardapioPage />}
         {aba === 'historico' && <HistoricoPage />}
+        {aba === 'configuracao' && (
+          <ConfiguracaoPage usuario={sessao?.usuario} aoTrocarUsuario={aoTrocarUsuario} />
+        )}
       </main>
     </div>
   )
