@@ -119,6 +119,12 @@ input {
   color: var(--creme);
 }
 
+.usuario {
+  color: var(--creme-suave);
+  font-weight: 700;
+  padding: 0 6px 0 10px;
+}
+
 .aba.ativa {
   background: var(--laranja);
   border-color: var(--laranja);
@@ -868,6 +874,14 @@ input {
   .aba {
     justify-content: center;
     padding: 8px 12px;
+  }
+
+  .abas .botao {
+    grid-column: 1 / -1;
+  }
+
+  .usuario {
+    display: none;
   }
 
   .cartao {

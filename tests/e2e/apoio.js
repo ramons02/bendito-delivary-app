@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import { exportacaoDetalheSimulada, exportacaoListaSimulada } from './apoio/exportacao.js'
+import { atenderSessao, criarEstadoSessao, recusaSemSessao } from './apoio/sessao.js'
 
 /**
  * Dia no formato que a API devolve. Os totais viajam como texto com duas casas,
@@ -101,6 +102,10 @@ function recebimentoEmDinheiro(corpo) {
  * recusas e atrasos do detalhe de um dia encerrado. `responderExportacao`
  * simula falhas e atrasos das duas exportações em CSV, cada pedido registrado
  * em `pedidosExportacao` com a rota, o filtro da lista ou o dia do detalhe.
+ * `sessaoAtiva` (padrão verdadeiro) diz se a sessão do administrador já está
+ * aberta; sem ela, toda rota do caixa responde `401`, como a API desde a
+ * HU-013. `segundosRestantes` é o tempo da sessão devolvido pela simulação, e
+ * `responderSessao` simula recusas, falhas e atrasos das rotas de sessão.
  */
 export async function prepararApi(
   page,
@@ -121,9 +126,13 @@ export async function prepararApi(
     responderExportacao,
     instanteDoEstorno = '2026-12-02T12:41:17-03:00',
     hoje = '2026-12-01',
+    sessaoAtiva = true,
+    segundosRestantes,
+    responderSessao,
   } = {}
 ) {
   const estado = {
+    sessao: criarEstadoSessao({ sessaoAtiva, segundosRestantes }),
     dia,
     encerrados,
     tentativas: [],
@@ -149,6 +158,10 @@ export async function prepararApi(
     const requisicao = rota.request()
     const metodo = requisicao.method()
     const caminho = new URL(requisicao.url()).pathname
+
+    // HU-013: a sessão é conferida antes de tudo, e sem ela toda rota do caixa responde 401.
+    if (await atenderSessao(rota, estado, responderSessao)) return undefined
+    if (!estado.sessao.ativa) return rota.fulfill(recusaSemSessao())
 
     if (metodo === 'GET' && caminho === '/api/v1/dias/atual') {
       estado.leiturasDoDia += 1

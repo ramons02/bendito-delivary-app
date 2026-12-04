@@ -1,5 +1,6 @@
 import { NOME_CSV_LISTA, nomeCsvDetalhe } from '../constants/exportacao.js'
-import { ErroApi, caminhoApi } from './api.js'
+import { ErroApi } from './api.js'
+import { requisicao } from './http.js'
 
 const MENSAGEM_SEM_SERVIDOR =
   'Não foi possível falar com o servidor. Verifique a conexão e tente de novo.'
@@ -57,10 +58,7 @@ async function baixar(caminho, nomeDeReserva) {
   let resposta
   let blob
   try {
-    resposta = await fetch(caminhoApi(caminho), {
-      method: 'GET',
-      headers: { Accept: 'text/csv, application/json' },
-    })
+    resposta = await requisicao(caminho, { aceitar: 'text/csv, application/json' })
   } catch {
     throw new ErroApi(0, { mensagem: MENSAGEM_SEM_SERVIDOR })
   }
