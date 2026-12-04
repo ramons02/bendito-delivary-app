@@ -10,7 +10,11 @@ import { CARDAPIO, cardapioNaTela, dia, escolher, nomesDoPedido } from './apoioP
 
 vi.mock('../../src/services/cardapioService.js', () => ({ listar: vi.fn() }))
 vi.mock('../../src/services/diaService.js', () => ({ buscarDiaAtual: vi.fn() }))
-vi.mock('../../src/services/pedidoService.js', () => ({ registrarPedido: vi.fn() }))
+vi.mock('../../src/services/pedidoService.js', () => ({
+  registrarPedido: vi.fn(),
+  listar: vi.fn(async (diaId) => ({ diaId, estado: 'EM_ANDAMENTO', itens: [] })),
+  cancelar: vi.fn(),
+}))
 
 function ComBusca() {
   const [busca, setBusca] = useState('')

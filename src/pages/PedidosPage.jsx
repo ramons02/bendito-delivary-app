@@ -2,9 +2,12 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import CardapioPedido from '../components/CardapioPedido.jsx'
 import FormPedido from '../components/FormPedido.jsx'
 import JanelaPedido from '../components/JanelaPedido.jsx'
-import { FORMA_DINHEIRO } from '../constants/venda.js'
+import ListaPedidos from '../components/ListaPedidos.jsx'
+import { MENSAGENS_CANCELAMENTO, TEXTOS_LISTA_PEDIDOS } from '../constants/listaPedidos.js'
+import { FORMA_DINHEIRO, MENSAGENS_DIA } from '../constants/venda.js'
 import { listar } from '../services/cardapioService.js'
 import { buscarDiaAtual } from '../services/diaService.js'
+import { cancelar as cancelarPedido, listar as listarPedidos } from '../services/pedidoService.js'
 import {
   adicionarItem,
   atualizarLinhasComCardapio,
@@ -29,7 +32,33 @@ const PEDIDO_VAZIO = {
   mensagem: '',
 }
 
-const INICIAL = { carga: 'carregando', pedindo: true, dia: null, itens: [], ...PEDIDO_VAZIO }
+const PEDIDOS_DO_DIA_VAZIO = { diaId: null, lista: null, falhou: false, pedindo: false }
+
+const INICIAL = {
+  carga: 'carregando',
+  pedindo: true,
+  dia: null,
+  itens: [],
+  ...PEDIDO_VAZIO,
+  pedidosDoDia: PEDIDOS_DO_DIA_VAZIO,
+  avisoCancelamento: '',
+}
+
+/** Recusa de dia: o dia exibido foi encerrado ou não existe mais. */
+function recusaDeDia(erro) {
+  return (
+    (erro?.status === 422 && erro.message === MENSAGENS_DIA.DIA_ENCERRADO) ||
+    (erro?.status === 404 && erro.message === MENSAGENS_DIA.DIA_NAO_ENCONTRADO)
+  )
+}
+
+/** Recusa de pedido: não existe mais no dia ou já foi cancelado por outro caminho. */
+function recusaDePedido(erro) {
+  return (
+    (erro?.status === 404 && erro.message === MENSAGENS_CANCELAMENTO.PEDIDO_NAO_ENCONTRADO) ||
+    (erro?.status === 422 && erro.message === MENSAGENS_CANCELAMENTO.PEDIDO_JA_CANCELADO)
+  )
+}
 
 function semErros(erros, ...campos) {
   if (!campos.some((campo) => erros[campo])) return erros
@@ -103,6 +132,32 @@ function pedido(estado, acao) {
     case 'registrado':
     case 'limpar':
       return { ...estado, ...PEDIDO_VAZIO }
+    case 'listaPedindo': {
+      const atual = estado.pedidosDoDia
+      // Outro dia exibido: as linhas do dia anterior são descartadas.
+      if (atual.diaId !== acao.diaId) {
+        return {
+          ...estado,
+          pedidosDoDia: { ...PEDIDOS_DO_DIA_VAZIO, diaId: acao.diaId, pedindo: true },
+        }
+      }
+      return { ...estado, pedidosDoDia: { ...atual, pedindo: true } }
+    }
+    case 'listaChegou':
+      return {
+        ...estado,
+        pedidosDoDia: { diaId: acao.diaId, lista: acao.lista, falhou: false, pedindo: false },
+      }
+    case 'listaFalhou':
+      return { ...estado, pedidosDoDia: { ...estado.pedidosDoDia, falhou: true, pedindo: false } }
+    case 'pedidoCancelado': {
+      const { lista } = estado.pedidosDoDia
+      if (!lista) return estado
+      const itens = lista.itens.map((item) => (item.id === acao.pedido.id ? acao.pedido : item))
+      return { ...estado, pedidosDoDia: { ...estado.pedidosDoDia, lista: { ...lista, itens } } }
+    }
+    case 'avisoCancelamento':
+      return { ...estado, avisoCancelamento: acao.texto }
     default:
       return estado
   }
@@ -120,12 +175,21 @@ function pedido(estado, acao) {
  * Depois do registro, o formulário já limpo abre a janela do pedido com a
  * resposta do servidor, sem nova leitura, e ao fechá-la o foco volta para
  * `Registrar pedido`.
+ *
+ * Abaixo do pedido em montagem fica a seção `Pedidos de hoje`. A lista do dia
+ * exibido é pedida quando o dia chega ou muda, depois de cada registro, depois
+ * de cada cancelamento e das recusas de pedido, e em `Tentar de novo`, sem
+ * pedido periódico; cada pedido de lista leva uma numeração crescente e só o
+ * mais recente vale. O `404` da lista relê o dia em andamento uma única vez.
+ * `Reimprimir` abre a janela do pedido no modo de leitura, e o cancelamento
+ * estorna a venda ligada pelo `pedidoService.cancelar`.
  */
 export default function PedidosPage() {
   const [estado, despachar] = useReducer(pedido, INICIAL)
   const [janela, setJanela] = useState(null)
   const ultimaCarga = useRef(0)
   const ultimaLeituraDoDia = useRef(0)
+  const ultimaLista = useRef(0)
   const montada = useRef(false)
 
   const carregar = useCallback(async ({ comDia }) => {
@@ -155,6 +219,32 @@ export default function PedidosPage() {
     }
   }, [])
 
+  const carregarLista = useCallback(async (diaId) => {
+    ultimaLista.current += 1
+    const numero = ultimaLista.current
+    const vigente = () => montada.current && ultimaLista.current === numero
+    despachar({ tipo: 'listaPedindo', diaId })
+    try {
+      const lista = await listarPedidos(diaId)
+      if (vigente()) despachar({ tipo: 'listaChegou', diaId, lista })
+    } catch (erro) {
+      if (!vigente()) return
+      if (erro?.status !== 404) {
+        despachar({ tipo: 'listaFalhou' })
+        return
+      }
+      // O dia exibido não existe mais: uma única releitura do dia, sem laço.
+      try {
+        const dia = await buscarDiaAtual()
+        if (!vigente()) return
+        if (dia && dia.id !== diaId) despachar({ tipo: 'diaRelido', dia })
+        else despachar({ tipo: 'listaFalhou' })
+      } catch {
+        if (vigente()) despachar({ tipo: 'listaFalhou' })
+      }
+    }
+  }, [])
+
   useEffect(() => {
     montada.current = true
     carregar({ comDia: true })
@@ -162,6 +252,42 @@ export default function PedidosPage() {
       montada.current = false
     }
   }, [carregar])
+
+  const diaExibido = estado.dia?.id
+  useEffect(() => {
+    if (diaExibido !== undefined && diaExibido !== null) carregarLista(diaExibido)
+  }, [diaExibido, carregarLista])
+
+  const { pedidosDoDia } = estado
+  const listaDoDia = pedidosDoDia.diaId === diaExibido ? pedidosDoDia : PEDIDOS_DO_DIA_VAZIO
+
+  const cancelar = async (pedidoDaLinha) => {
+    const diaId = listaDoDia.diaId
+    try {
+      const cancelado = await cancelarPedido(diaId, pedidoDaLinha.id)
+      if (!montada.current) return {}
+      despachar({ tipo: 'pedidoCancelado', pedido: cancelado })
+      carregarLista(diaId)
+      return { pedido: cancelado }
+    } catch (erro) {
+      if (!montada.current) return {}
+      if (recusaDeDia(erro)) {
+        despachar({ tipo: 'avisoCancelamento', texto: erro.message })
+        recarregarDia()
+        return { fechar: true }
+      }
+      if (recusaDePedido(erro)) {
+        despachar({ tipo: 'avisoCancelamento', texto: erro.message })
+        carregarLista(diaId)
+        return { fechar: true }
+      }
+      despachar({
+        tipo: 'avisoCancelamento',
+        texto: TEXTOS_LISTA_PEDIDOS.FALHA_CANCELAMENTO,
+      })
+      return {}
+    }
+  }
 
   const pronto = estado.carga === 'pronto' && Boolean(estado.dia)
 
@@ -187,12 +313,37 @@ export default function PedidosPage() {
           despachar={despachar}
           onRecarregarCardapio={() => carregar({ comDia: false })}
           onRecarregarDia={recarregarDia}
-          aoRegistrarPedido={(registrado, origem) => setJanela({ pedido: registrado, origem })}
+          aoRegistrarPedido={(registrado, origem) => {
+            setJanela({ pedido: registrado, origem })
+            if (diaExibido !== undefined && diaExibido !== null) carregarLista(diaExibido)
+          }}
         />
       </div>
+      {estado.dia && (
+        <ListaPedidos
+          lista={listaDoDia.lista}
+          falhou={listaDoDia.falhou}
+          pedindo={listaDoDia.pedindo}
+          onTentarDeNovo={() => carregarLista(diaExibido)}
+          onReimprimir={(pedidoDaLinha, origem) =>
+            setJanela({
+              diaId: listaDoDia.diaId,
+              pedidoId: pedidoDaLinha.id,
+              numero: pedidoDaLinha.numero,
+              origem,
+            })
+          }
+          onCancelar={cancelar}
+          aviso={estado.avisoCancelamento}
+          onLimparAviso={() => despachar({ tipo: 'avisoCancelamento', texto: '' })}
+        />
+      )}
       {janela && (
         <JanelaPedido
           pedido={janela.pedido}
+          diaId={janela.diaId}
+          pedidoId={janela.pedidoId}
+          numero={janela.numero}
           origem={janela.origem}
           onFechar={() => setJanela(null)}
         />

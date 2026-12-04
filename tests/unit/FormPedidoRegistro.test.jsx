@@ -22,7 +22,11 @@ import {
 
 vi.mock('../../src/services/cardapioService.js', () => ({ listar: vi.fn() }))
 vi.mock('../../src/services/diaService.js', () => ({ buscarDiaAtual: vi.fn() }))
-vi.mock('../../src/services/pedidoService.js', () => ({ registrarPedido: vi.fn() }))
+vi.mock('../../src/services/pedidoService.js', () => ({
+  registrarPedido: vi.fn(),
+  listar: vi.fn(async (diaId) => ({ diaId, estado: 'EM_ANDAMENTO', itens: [] })),
+  cancelar: vi.fn(),
+}))
 
 const CANAIS = ['WhatsApp/Balcão', 'Telefone', 'iFood', 'App Próprio', 'Rappi/Outros']
 const FORMAS = [
