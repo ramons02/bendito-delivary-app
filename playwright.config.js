@@ -13,7 +13,7 @@ import { defineConfig, devices } from '@playwright/test'
 // simulado e vale só para a página do teste que o provocou, então esses arquivos rodam
 // nos projetos de computador e de celular, em paralelo com os demais, sem o projeto em
 // série que a tarefa previa para o bloqueio global da API real.
-const PORTA = 5199
+const PORTA = Number(process.env.PLAYWRIGHT_PORTA ?? 5199)
 
 // Cada fluxo tem um arquivo para computador e outro para celular. O arquivo terminado
 // em -celular ou -mobile roda só na largura de celular, e os demais só no computador.
