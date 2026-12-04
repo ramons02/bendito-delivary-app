@@ -7,6 +7,7 @@ export const TEXTOS_WHATSAPP = {
   PRONTO_PARA_RETIRADA: 'Pronto para retirada',
   ABRIR_NO_WHATSAPP: 'Abrir no WhatsApp',
   COPIAR_MENSAGEM: 'Copiar mensagem',
+  COPIAR_COMANDA: 'Copiar comanda em texto',
   COPIADO: 'Copiado',
   NAO_FOI_POSSIVEL_COPIAR: 'Não foi possível copiar',
   SEM_TELEFONE: 'Este pedido não tem telefone. Copie a mensagem e cole na conversa.',

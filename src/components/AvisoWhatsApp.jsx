@@ -6,15 +6,17 @@ import {
   linkWhatsApp,
   mensagemPedido,
 } from '../utils/whatsapp.js'
+import { textoComanda } from '../utils/comandaTexto.js'
 import BotaoCopiar from './BotaoCopiar.jsx'
 
 /**
  * Seção `WhatsApp` da janela do pedido: as três mensagens prontas num grupo
  * de botões de opção nativos (sempre `Pedido recebido` ao montar), a prévia
  * do texto escolhido, o telefone mascarado ou o aviso de pedido sem telefone,
- * o link `Abrir no WhatsApp`, só com telefone, e `Copiar mensagem`. Não chama
- * nenhum serviço e não grava nada: a mensagem é montada a partir do pedido
- * que a janela já tem. Fica fora do papel na impressão.
+ * o link `Abrir no WhatsApp`, só com telefone, `Copiar mensagem` e
+ * `Copiar comanda em texto`, que copia a comanda da cozinha sem preços. Não
+ * chama nenhum serviço e não grava nada: a mensagem e a comanda são montadas
+ * a partir do pedido que a janela já tem. Fica fora do papel na impressão.
  */
 export default function AvisoWhatsApp({ pedido }) {
   const [etapa, setEtapa] = useState(ETAPA_INICIAL)
@@ -62,6 +64,7 @@ export default function AvisoWhatsApp({ pedido }) {
           </a>
         )}
         <BotaoCopiar texto={texto} rotulo={T.COPIAR_MENSAGEM} />
+        <BotaoCopiar texto={textoComanda(pedido)} rotulo={T.COPIAR_COMANDA} />
       </div>
     </section>
   )

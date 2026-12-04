@@ -29,7 +29,11 @@ const semNbsp = (texto) => texto.replace(/ /g, ' ')
 const secaoWhats = (janela) => janela.getByRole('region', { name: 'WhatsApp' })
 const opcao = (janela, nome) => janela.getByRole('radio', { name: nome, exact: true })
 const linkAbrir = (janela) => janela.getByRole('link', { name: 'Abrir no WhatsApp' })
-const botaoCopiar = (janela) => secaoWhats(janela).getByRole('button')
+// O primeiro botão da seção é `Copiar mensagem`; o segundo, `Copiar comanda em texto` (spec 022).
+const botaoCopiar = (janela) => secaoWhats(janela).getByRole('button').first()
+const botaoCopiarComanda = (janela) => secaoWhats(janela).getByRole('button').nth(1)
+// Cada botão de cópia tem a sua região de aviso; a primeira é a de `Copiar mensagem`.
+const avisoDaMensagem = (secao) => secao.getByRole('status').first()
 const previaDe = async (janela) => semNbsp(await janela.locator('.whats-previa').textContent())
 
 /** Página vazia no lugar do WhatsApp, para nenhum teste abrir a conversa de verdade. */
@@ -132,6 +136,7 @@ async function controlesDaSecaoNaLargura(page, janela) {
     ...(await secaoWhats(janela).locator('.whats-opcao').all()),
     ...(await linkAbrir(janela).all()),
     botaoCopiar(janela),
+    botaoCopiarComanda(janela),
   ]
   for (const controle of controles) {
     await controle.scrollIntoViewIfNeeded()
@@ -331,10 +336,11 @@ export function testesWhatsAppPedido({ celular = false } = {}) {
       await expect(secao.getByText(SEM_TELEFONE)).toBeVisible()
       await expect(linkAbrir(janela)).toHaveCount(0)
       await expect(botaoCopiar(janela)).toHaveText('Copiar mensagem')
+      await expect(botaoCopiarComanda(janela)).toHaveText('Copiar comanda em texto')
 
       await botaoCopiar(janela).click()
       await expect(botaoCopiar(janela)).toHaveText('Copiado')
-      await expect(secao.getByRole('status')).toHaveText('Copiado')
+      await expect(avisoDaMensagem(secao)).toHaveText('Copiado')
       await expect(botaoCopiar(janela)).toBeFocused()
       expect(await lerAreaDeTransferencia(page)).toBe(await previaDe(janela))
       await expect(botaoCopiar(janela)).toHaveText('Copiar mensagem', { timeout: 4000 })
@@ -370,7 +376,7 @@ export function testesWhatsAppPedido({ celular = false } = {}) {
         const antes = await previaDe(janela)
         await botaoCopiar(janela).click()
         await expect(botaoCopiar(janela)).toHaveText('Não foi possível copiar')
-        await expect(secao.getByRole('status')).toHaveText('Não foi possível copiar')
+        await expect(avisoDaMensagem(secao)).toHaveText('Não foi possível copiar')
         expect(await previaDe(janela)).toBe(antes)
         await expect(botaoCopiar(janela)).toHaveText('Copiar mensagem', { timeout: 4000 })
       }

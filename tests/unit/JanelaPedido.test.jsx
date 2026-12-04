@@ -64,6 +64,7 @@ describe('JanelaPedido aberta pelo registro', () => {
     expect(screen.getAllByRole('button').map((botao) => botao.textContent)).toEqual([
       'Registrar pedido',
       'Copiar mensagem',
+      'Copiar comanda em texto',
       'Fechar',
       'Imprimir cupom e comanda',
       'Imprimir',
@@ -83,6 +84,7 @@ describe('JanelaPedido aberta pelo registro', () => {
     const opcao = screen.getByRole('radio', { name: 'Pedido recebido' })
     const link = screen.getByRole('link', { name: 'Abrir no WhatsApp' })
     const copiar = screen.getByRole('button', { name: 'Copiar mensagem' })
+    const comanda = screen.getByRole('button', { name: 'Copiar comanda em texto' })
     const fechar = screen.getByRole('button', { name: 'Fechar' })
     const ambos = screen.getByRole('button', { name: 'Imprimir cupom e comanda' })
     const imprimir = screen.getByRole('button', { name: 'Imprimir' })
@@ -95,6 +97,8 @@ describe('JanelaPedido aberta pelo registro', () => {
     expect(link).toHaveFocus()
     await usuario.tab()
     expect(copiar).toHaveFocus()
+    await usuario.tab()
+    expect(comanda).toHaveFocus()
     await usuario.tab()
     expect(fechar).toHaveFocus()
     await usuario.tab()
