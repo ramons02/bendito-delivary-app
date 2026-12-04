@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import CardapioParaEnviar from '../components/CardapioParaEnviar.jsx'
 import FormItemCardapio from '../components/FormItemCardapio.jsx'
 import ItemCardapioLinha from '../components/ItemCardapioLinha.jsx'
 import { TEXTOS_CARDAPIO } from '../constants/cardapio.js'
@@ -39,6 +40,10 @@ function lista(estado, acao) {
  * servidor não encontra o item, a página avisa, fecha a edição e lê a lista
  * de novo. Inativar e reativar trocam a linha pelo item devolvido, que vai
  * para a sua posição na ordem. Não há exclusão de item.
+ *
+ * Com a lista lida, a seção `Cardápio para enviar` vem depois do formulário
+ * e da lista, na largura inteira, com os mesmos itens gravados; enquanto a
+ * lista é lida e depois de uma falha, ela não aparece.
  */
 export default function CardapioPage() {
   const [estado, despachar] = useReducer(lista, INICIAL)
@@ -148,6 +153,8 @@ export default function CardapioPage() {
           </ul>
         )}
       </section>
+
+      {estado.situacao === 'pronto' && <CardapioParaEnviar itens={estado.itens} />}
     </div>
   )
 }
