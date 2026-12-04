@@ -5,6 +5,7 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 ## Não lançado
 
 ### Adicionado
+* Configuração da homologação no Vercel (`vercel.json`): o front é publicado da `dev` e repassa `/api/*` para a API no Render, para que o cookie de sessão `SameSite=Strict` valha no mesmo endereço. `VITE_API_URL` fica vazio na homologação.
 * Fechamento do caixa com conferência cega: o botão Fechar o caixa do dia, junto do painel, abre a janela de contagem com o dinheiro contado na gaveta e o troco que já estava na gaveta (opcional), sem mostrar o valor esperado. Depois de Conferir, a janela mostra Sobra de caixa, Falta de caixa ou Caixa batendo certinho, o esperado e o contado vindos do servidor, com Recontar, Cancelar e Confirmar fechamento.
 * A confirmação envia os valores da última conferência. Se os lançamentos mudaram no meio, a janela volta à contagem com os valores e a mensagem; as recusas de dia fecham a janela e levam ao dia em andamento; as falhas de rede avisam sem fechar a janela, e os botões ficam desabilitados durante o pedido.
 * O botão de fechar fica indisponível, com Não há lançamentos para fechar., até a primeira movimentação do dia, sabida pelo dia atual, pelo lançamento registrado ou pela listagem. Abrir a janela fecha a confirmação de estorno que estiver aberta, sem estornar.
