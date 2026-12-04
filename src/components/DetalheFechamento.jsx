@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { STATUS_RECUSA_DETALHE, TEXTOS_DETALHE, VALORES_DETALHE } from '../constants/detalhe.js'
 import { horaDoRegistro } from '../constants/movimentacoes.js'
 import { obterDetalhe } from '../services/detalheDiaService.js'
+import { baixarCsvDetalhe } from '../services/exportacaoService.js'
 import { formatarData, formatarHora, formatarMoedaTexto } from '../utils/formato.js'
+import BotaoExportarCsv from './BotaoExportarCsv.jsx'
 import EtiquetaDiferenca from './EtiquetaDiferenca.jsx'
 import ListaMovimentos from './ListaMovimentos.jsx'
 
@@ -29,6 +31,9 @@ function textoDoValor(valor) {
  * O foco vai para o título ao abrir e fica dentro da janela; `Voltar ao
  * histórico` e a tecla Esc chamam `onFechar`, e quem abriu devolve o foco.
  * Os valores chegam prontos do servidor e a tela só os formata.
+ *
+ * Com o detalhe carregado, `Exportar CSV` baixa o arquivo do dia exibido,
+ * montado pelo servidor. Na carga, na falha e nas recusas, não aparece.
  */
 export default function DetalheFechamento({ diaId, onFechar }) {
   const [resposta, setResposta] = useState(null)
@@ -182,6 +187,13 @@ export default function DetalheFechamento({ diaId, onFechar }) {
           <button type="button" className="botao botao-contorno" onClick={() => onFechar?.()}>
             {TEXTOS_DETALHE.VOLTAR}
           </button>
+          {detalhe && (
+            <BotaoExportarCsv
+              aoExportar={() =>
+                baixarCsvDetalhe(detalhe.diaId ?? diaId, { dataInicio: detalhe.dataInicio })
+              }
+            />
+          )}
           {atual.fase === 'falha' && (
             <button
               type="button"

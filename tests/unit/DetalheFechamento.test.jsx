@@ -160,12 +160,15 @@ describe('DetalheFechamento', () => {
     expect(Object.fromEntries(valoresDaJanela())['Troco que estava na gaveta']).toBe('R$ 0,00')
   })
 
-  it('não oferece nenhuma ação de escrita, só Voltar ao histórico', async () => {
+  it('não oferece nenhuma ação de escrita, só Voltar ao histórico e a exportação', async () => {
     await abrirComDetalhe(detalheDoExemplo())
 
     const janela = screen.getByRole('dialog', { name: 'Detalhe do caixa' })
     const botoes = within(janela).getAllByRole('button')
-    expect(botoes.map((botao) => botao.textContent)).toEqual(['Voltar ao histórico'])
+    expect(botoes.map((botao) => botao.textContent)).toEqual([
+      'Voltar ao histórico',
+      'Exportar CSV',
+    ])
     for (const nome of [/Estornar/, /Cancelar/, /Reabrir/, /Reimprimir/, /WhatsApp/]) {
       expect(within(janela).queryByRole('button', { name: nome })).toBeNull()
     }

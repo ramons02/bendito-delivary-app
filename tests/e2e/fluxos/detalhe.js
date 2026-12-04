@@ -111,7 +111,7 @@ export function testesDetalheFechamento({ celular = false } = {}) {
     const janela = await abrirDetalheDa(page, '01/12/2026')
     await expect(janela.getByRole('heading', { name: 'Vendas de 01/12/2026' })).toBeVisible()
 
-    await expect(janela.getByRole('button')).toHaveText(['Voltar ao histórico'])
+    await expect(janela.getByRole('button')).toHaveText(['Voltar ao histórico', 'Exportar CSV'])
     for (const nome of ['Estornar', 'Cancelar', 'Reabrir', 'Reimprimir', 'WhatsApp']) {
       await expect(janela.getByRole('button', { name: nome })).toHaveCount(0)
     }

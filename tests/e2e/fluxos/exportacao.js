@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { prepararApi } from '../apoio.js'
 import {
   CABECALHO_LISTA,
+  DETALHE_11_03,
   LINHA_10_03,
   LINHA_11_03,
   LINHA_12_03,
@@ -11,6 +12,7 @@ import {
   falhaDoServidor,
   massaDaExportacao,
 } from '../apoio/exportacao.js'
+import { abrirDetalheDa, valoresDoDetalhe } from '../apoio/detalhe.js'
 import { abrirHistoricoCarregado, linhasDoHistorico, portao } from '../apoio/historico.js'
 
 const FALHA = 'Não foi possível exportar o CSV.'
@@ -185,6 +187,126 @@ export function testesExportacaoLista() {
 
       expect(arquivo).toBe('caixas-bendito-fogao.csv')
       await expect(page.getByRole('alert')).toHaveCount(0)
+      expect(estado.pedidosExportacao).toHaveLength(2)
+    })
+  }
+}
+
+/**
+ * Exportação do detalhe (HU-011, cenários 7, 10 e 11 do guia rápido): download
+ * com `caixa-dd-mm-aaaa.csv`, o resumo igual ao da tela, a movimentação
+ * estornada com a data e a hora do estorno, o dia sem conferência e a falha
+ * com o aviso dentro da janela e o botão disponível de novo.
+ */
+export function testesExportacaoDetalhe() {
+  test('baixa o CSV do dia com o resumo e o estorno identificado', async ({ page }) => {
+    const estado = await prepararApi(page, massaDaExportacao())
+    await abrirHistoricoCarregado(page)
+    const janela = await abrirDetalheDa(page, '11/03/2026')
+    await expect(janela.getByRole('heading', { name: 'Vendas de 11/03/2026' })).toBeVisible()
+
+    const { nome, linhas } = await baixarPeloBotao(
+      page,
+      janela.getByRole('button', { name: 'Exportar CSV' })
+    )
+
+    expect(nome).toBe('caixa-11-03-2026.csv')
+    expect(linhas).toEqual(DETALHE_11_03)
+    expect(estado.pedidosExportacao).toEqual([{ rota: 'detalhe', diaId: '22' }])
+    await expect(janela.getByRole('alert')).toHaveCount(0)
+    await expect(janela).toBeVisible()
+  })
+
+  test('os valores do resumo do arquivo conferem com a janela', async ({ page }) => {
+    await prepararApi(page, massaDaExportacao())
+    await abrirHistoricoCarregado(page)
+    const janela = await abrirDetalheDa(page, '11/03/2026')
+    await expect(janela.getByRole('heading', { name: 'Vendas de 11/03/2026' })).toBeVisible()
+
+    const { linhas } = await baixarPeloBotao(
+      page,
+      janela.getByRole('button', { name: 'Exportar CSV' })
+    )
+    const tela = Object.fromEntries(await valoresDoDetalhe(janela))
+    const arquivo = Object.fromEntries(linhas.slice(1, 13).map((linha) => linha.split(';')))
+    const emReais = (texto) => `R$ ${texto}`
+
+    expect(emReais(arquivo['Troco que estava na gaveta'])).toBe(tela['Troco que estava na gaveta'])
+    expect(emReais(arquivo['Entradas'])).toBe(tela['Total de entradas'])
+    expect(emReais(arquivo['Despesas'])).toBe(tela['Despesas'])
+    expect(emReais(arquivo['Sangrias'])).toBe(tela['Sangrias'])
+    expect(emReais(arquivo['Resultado do dia'])).toBe(tela['Resultado do dia'])
+    expect(emReais(arquivo['Esperado em gaveta'])).toBe(tela['Esperado em gaveta'])
+    expect(emReais(arquivo['Contado em gaveta'])).toBe(tela['Contado em gaveta'])
+    await expect(janela.getByText('Estornada em 11/03/2026 às 14:25')).toBeVisible()
+  })
+
+  test('o dia sem conferência sai com os valores do fechamento vazios', async ({ page }) => {
+    await prepararApi(page, massaDaExportacao())
+    await abrirHistoricoCarregado(page)
+    const janela = await abrirDetalheDa(page, '12/03/2026')
+    await expect(janela.getByRole('heading', { name: 'Vendas de 12/03/2026' })).toBeVisible()
+
+    const { nome, linhas } = await baixarPeloBotao(
+      page,
+      janela.getByRole('button', { name: 'Exportar CSV' })
+    )
+
+    expect(nome).toBe('caixa-12-03-2026.csv')
+    expect(linhas.slice(4, 13)).toEqual([
+      'Troco que estava na gaveta;',
+      'Entradas;100,00',
+      'Despesas;0,00',
+      'Sangrias;0,00',
+      'Resultado do dia;100,00',
+      'Esperado em gaveta;',
+      'Contado em gaveta;',
+      'Diferença;',
+      'Situação;Sem conferência',
+    ])
+    // Sem pedidos, o cabeçalho das movimentações vem logo depois da linha vazia.
+    expect(linhas[13]).toBe('')
+    expect(linhas[14].startsWith('Horário;Tipo;')).toBe(true)
+  })
+
+  for (const [nome, responder] of [
+    ['do servidor', async () => falhaDoServidor(500)],
+    [
+      'de rede',
+      async ({ rota }) => {
+        await rota.abort('failed')
+        return 'abortada'
+      },
+    ],
+  ]) {
+    test(`na falha ${nome} avisa na janela, não baixa nada e deixa tentar de novo`, async ({
+      page,
+    }) => {
+      let falhar = true
+      const estado = await prepararApi(page, {
+        ...massaDaExportacao(),
+        responderExportacao: async (contexto) => (falhar ? responder(contexto) : undefined),
+      })
+      await abrirHistoricoCarregado(page)
+      const janela = await abrirDetalheDa(page, '11/03/2026')
+      await expect(janela.getByRole('heading', { name: 'Vendas de 11/03/2026' })).toBeVisible()
+      const botao = janela.getByRole('button', { name: 'Exportar CSV' })
+      const downloads = contarDownloads(page)
+      const leiturasDoDetalhe = estado.pedidosDetalhe.length
+
+      await botao.click()
+
+      await expect(janela.getByRole('alert')).toHaveText(FALHA)
+      await expect(botao).toBeEnabled()
+      await expect(janela.getByRole('heading', { name: 'Vendas de 11/03/2026' })).toBeVisible()
+      expect(downloads.total).toBe(0)
+      expect(estado.pedidosDetalhe).toHaveLength(leiturasDoDetalhe)
+
+      falhar = false
+      const { nome: arquivo } = await baixarPeloBotao(page, botao)
+
+      expect(arquivo).toBe('caixa-11-03-2026.csv')
+      await expect(janela.getByRole('alert')).toHaveCount(0)
       expect(estado.pedidosExportacao).toHaveLength(2)
     })
   }
