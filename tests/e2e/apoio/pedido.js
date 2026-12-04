@@ -49,6 +49,7 @@ export const MENSAGENS_PEDIDO = {
   PEDIDO_NAO_ENCONTRADO: 'Pedido não encontrado.',
   DIA_ENCERRADO:
     'Este dia está encerrado e não aceita lançamentos. A tela foi atualizada para o dia em andamento.',
+  PEDIDO_JA_CANCELADO: 'Este pedido já foi cancelado.',
   FALHA_ENVIO: 'Não foi possível registrar o pedido. Tente de novo.',
 }
 
@@ -294,9 +295,7 @@ export function lerPedidoSimulado(estado, diaIdTexto, pedidoIdTexto) {
   const pedidoId = idValido(decodeURIComponent(pedidoIdTexto))
   const pedido = estado.pedidos.find((item) => item.id === pedidoId && item.diaId === diaId)
   if (pedidoId === null || !pedido) return recusaApi(M.PEDIDO_NAO_ENCONTRADO, 404)
-  const venda = estado.vendas.find((item) => item.id === pedido.lancamentoId)
-  const estornadoEm = venda?.estornadoEm ?? null
-  return json({ ...pedido, cancelado: Boolean(estornadoEm), canceladoEm: estornadoEm }, 200)
+  return json(comSituacao(estado, pedido), 200)
 }
 
 /**
@@ -331,21 +330,86 @@ export async function atenderLeituraPedido(rota, estado, responderLeituraPedido)
   return true
 }
 
+/** Pedido com a situação lida da venda ligada: cancelado se e só se ela está estornada. */
+function comSituacao(estado, pedido) {
+  const venda = estado.vendas.find((item) => item.id === pedido.lancamentoId)
+  const estornadoEm = venda?.estornadoEm ?? null
+  return { ...pedido, cancelado: Boolean(estornadoEm), canceladoEm: estornadoEm }
+}
+
 /**
- * Atende a rota dos pedidos do dia: registra a tentativa, deixa o teste
- * responder antes (`responderPedido`) e, sem resposta dele, usa a simulação.
- * Só o registro existe nesta história: os demais métodos são recusados sem
- * efeito. Devolve `true` quando a rota era a dos pedidos.
+ * Pedidos do dia (HU-017), pelo contrato `api-pedidos-do-dia-e-cancelamento.md`:
+ * dia com formato válido e existente, senão `Dia não encontrado.`; todos os
+ * pedidos do dia, cancelados inclusive, do mais recente para o mais antigo e,
+ * no mesmo instante, pelo número maior. Vale também para dia encerrado.
  */
-export async function atenderPedido(rota, estado, responderPedido, registrar) {
+export function listaPedidosSimulada(estado, diaIdTexto) {
+  const diaId = idValido(decodeURIComponent(diaIdTexto))
+  const registro = [estado.dia, ...estado.encerrados].find((dia) => Number(dia.id) === diaId)
+  if (diaId === null || !registro) return recusaApi(M.DIA_NAO_ENCONTRADO, 404)
+  const itens = estado.pedidos
+    .filter((pedido) => pedido.diaId === diaId)
+    .map((pedido) => comSituacao(estado, pedido))
+    .sort((a, b) => b.registradoEm.localeCompare(a.registradoEm) || b.numero - a.numero)
+  return json({ diaId, estado: registro.estado, itens }, 200)
+}
+
+/**
+ * Cancelamento do pedido (HU-017), na ordem do contrato: dia válido e
+ * existente (`404`), dia em andamento (`422`), pedido do dia (`404`), venda
+ * ainda não estornada (`422` `Este pedido já foi cancelado.`). O cancelamento
+ * é o estorno da venda ligada: grava só o `estornadoEm` dela, com o mesmo
+ * relógio do estorno da simulação, e por isso o pedido sai do resumo e a venda
+ * aparece estornada na listagem das movimentações. Devolve o pedido cancelado.
+ */
+export function cancelamentoSimulado(estado, diaIdTexto, pedidoIdTexto) {
+  const diaId = idValido(decodeURIComponent(diaIdTexto))
+  const registro = [estado.dia, ...estado.encerrados].find((dia) => Number(dia.id) === diaId)
+  if (diaId === null || !registro) return recusaApi(M.DIA_NAO_ENCONTRADO, 404)
+  if (diaId !== Number(estado.dia.id) || estado.dia.estado !== 'EM_ANDAMENTO') {
+    return recusaApi(M.DIA_ENCERRADO, 422)
+  }
+  const pedidoId = idValido(decodeURIComponent(pedidoIdTexto))
+  const pedido = estado.pedidos.find((item) => item.id === pedidoId && item.diaId === diaId)
+  if (pedidoId === null || !pedido) return recusaApi(M.PEDIDO_NAO_ENCONTRADO, 404)
+  const venda = estado.vendas.find((item) => item.id === pedido.lancamentoId)
+  if (!venda || venda.estornadoEm) return recusaApi(M.PEDIDO_JA_CANCELADO, 422)
+  venda.estornadoEm = estado.instanteDoEstorno
+  return json(comSituacao(estado, pedido), 200)
+}
+
+/**
+ * Atende a rota dos pedidos do dia: `POST` registra (HU-015) e `GET` lista
+ * (HU-017); os demais métodos são recusados sem efeito. Cada tentativa de
+ * registro fica em `tentativasPedido` e cada lista em `listasPedidos`.
+ * `responderPedido` responde antes o registro e `responderListaPedidos` a
+ * lista, para simular recusas, falhas e atrasos; sem resposta deles, vale a
+ * simulação. Devolve `true` quando a rota era a dos pedidos.
+ */
+export async function atenderPedido(rota, estado, responderPedido, registrar, responderLista) {
   const requisicao = rota.request()
   const caminho = new URL(requisicao.url()).pathname
   const encontrado = /^\/api\/v1\/dias\/([^/]+)\/pedidos$/.exec(caminho)
   if (!encontrado) return false
-  if (requisicao.method() !== 'POST') {
+  const metodo = requisicao.method()
+  if (metodo === 'GET') {
+    const pedido = { diaId: encontrado[1] }
+    estado.listasPedidos.push(pedido)
+    if (responderLista) {
+      const resposta = await responderLista({ pedido, estado, rota })
+      if (resposta === 'abortada') return true
+      if (resposta) {
+        await rota.fulfill(resposta)
+        return true
+      }
+    }
+    await rota.fulfill(listaPedidosSimulada(estado, encontrado[1]))
+    return true
+  }
+  if (metodo !== 'POST') {
     await rota.fulfill({
       ...recusaApi('Método não permitido neste endereço.', 405),
-      headers: { Allow: 'POST' },
+      headers: { Allow: 'GET, POST' },
     })
     return true
   }
@@ -367,6 +431,43 @@ export async function atenderPedido(rota, estado, responderPedido, registrar) {
     }
   }
   await rota.fulfill(registrarPedidoSimulado(estado, encontrado[1], corpo, registrar))
+  return true
+}
+
+/**
+ * Atende a rota do cancelamento de um pedido: só o `POST` existe, sem corpo,
+ * e os demais métodos são recusados sem efeito. Cada tentativa fica em
+ * `cancelamentos`, e `responderCancelamento` deixa o teste responder antes,
+ * para simular recusas, falhas e atrasos. Devolve `true` quando a rota era a
+ * do cancelamento.
+ */
+export async function atenderCancelamento(rota, estado, responderCancelamento) {
+  const requisicao = rota.request()
+  const caminho = new URL(requisicao.url()).pathname
+  const encontrado = /^\/api\/v1\/dias\/([^/]+)\/pedidos\/([^/]+)\/cancelamento$/.exec(caminho)
+  if (!encontrado) return false
+  if (requisicao.method() !== 'POST') {
+    await rota.fulfill({
+      ...recusaApi('Método não permitido neste endereço.', 405),
+      headers: { Allow: 'POST' },
+    })
+    return true
+  }
+  const tentativa = {
+    diaId: encontrado[1],
+    pedidoId: encontrado[2],
+    corpo: requisicao.postData() ?? null,
+  }
+  estado.cancelamentos.push(tentativa)
+  if (responderCancelamento) {
+    const resposta = await responderCancelamento({ tentativa, estado, rota })
+    if (resposta === 'abortada') return true
+    if (resposta) {
+      await rota.fulfill(resposta)
+      return true
+    }
+  }
+  await rota.fulfill(cancelamentoSimulado(estado, encontrado[1], encontrado[2]))
   return true
 }
 

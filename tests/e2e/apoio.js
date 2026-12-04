@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 import { exportacaoDetalheSimulada, exportacaoListaSimulada } from './apoio/exportacao.js'
 import { atenderCardapio, criarEstadoCardapio } from './apoio/cardapio.js'
-import { atenderLeituraPedido, atenderPedido } from './apoio/pedido.js'
+import { atenderCancelamento, atenderLeituraPedido, atenderPedido } from './apoio/pedido.js'
 import { atenderSessao, criarEstadoSessao, recusaSemSessao } from './apoio/sessao.js'
 
 /**
@@ -117,6 +117,12 @@ function recebimentoEmDinheiro(corpo) {
  * atrasos da rota. A leitura de um pedido (HU-016) é simulada pelo contrato
  * dela, com o cancelado lido da venda ligada; cada leitura fica em
  * `leiturasPedido`, e `responderLeituraPedido` simula falhas e atrasos.
+ * A lista dos pedidos do dia e o cancelamento (HU-017) são simulados pelo
+ * contrato deles: o cancelamento estorna a venda ligada com o
+ * `instanteDoEstorno`, o que tira o pedido do resumo e marca a venda como
+ * estornada na listagem; cada lista fica em `listasPedidos` e cada
+ * cancelamento em `cancelamentos`, e `responderListaPedidos` e
+ * `responderCancelamento` simulam recusas, falhas e atrasos.
  */
 export async function prepararApi(
   page,
@@ -144,6 +150,8 @@ export async function prepararApi(
     responderCardapio,
     responderPedido,
     responderLeituraPedido,
+    responderListaPedidos,
+    responderCancelamento,
   } = {}
 ) {
   const estado = {
@@ -169,6 +177,8 @@ export async function prepararApi(
     pedidos: [],
     tentativasPedido: [],
     leiturasPedido: [],
+    listasPedidos: [],
+    cancelamentos: [],
     // Relógio da simulação: cada lançamento registrado recebe o minuto seguinte.
     registros: 0,
   }
@@ -183,9 +193,18 @@ export async function prepararApi(
     if (!estado.sessao.ativa) return rota.fulfill(recusaSemSessao())
 
     if (await atenderCardapio(rota, estado, responderCardapio)) return undefined
-    if (await atenderPedido(rota, estado, responderPedido, () => proximoRegistro(estado))) {
+    if (
+      await atenderPedido(
+        rota,
+        estado,
+        responderPedido,
+        () => proximoRegistro(estado),
+        responderListaPedidos
+      )
+    ) {
       return undefined
     }
+    if (await atenderCancelamento(rota, estado, responderCancelamento)) return undefined
     if (await atenderLeituraPedido(rota, estado, responderLeituraPedido)) return undefined
 
     if (metodo === 'GET' && caminho === '/api/v1/dias/atual') {
