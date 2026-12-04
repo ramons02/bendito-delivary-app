@@ -3,11 +3,14 @@ import { prepararApi } from '../apoio.js'
 import {
   MENSAGENS,
   abrirCardapio,
+  abrirEdicao,
   cadastrar,
   criarItem,
   falhaDoServidor,
   formularioNovo,
+  itemNaoEncontrado,
   linhaDoItem,
+  linhaEmEdicao,
   listaDoCardapio,
   nomesDaLista,
   pedidosDoCardapio,
@@ -340,6 +343,223 @@ export function testesCardapioCadastro({ celular = false } = {}) {
       await expect(formulario.getByLabel('Nome do item')).toHaveAttribute('aria-invalid', 'true')
       await expect(formulario.getByLabel('Nome do item')).toHaveValue('Feijoada')
       await expect(page.getByText(/\[nome\]/)).toHaveCount(0)
+    })
+  })
+}
+
+const ITENS_EDICAO = [
+  criarItem({ id: 1, nome: 'marmita grande', preco: '28.00' }),
+  criarItem({ id: 2, nome: 'Suco natural', preco: '8.00' }),
+  criarItem({ id: 3, nome: 'Refrigerante lata', preco: '6.00', ativo: false }),
+]
+
+/**
+ * Edição do nome e do preço no próprio item (HU-014, cenários 7 e 8 do guia
+ * rápido), com a API simulada no lugar da API real.
+ */
+export function testesCardapioEdicao({ celular = false } = {}) {
+  const conferirLargura = async (page) => {
+    if (celular) await semRolagemHorizontal(page)
+  }
+
+  test.describe('edição do cardápio', () => {
+    test('cenário 7: Cancelar desiste e Salvar grava nome e preço', async ({ page }) => {
+      const estado = await prepararApi(page, { itensCardapio: ITENS_EDICAO })
+      await abrirCardapio(page)
+
+      let edicao = await abrirEdicao(page, 'Suco natural')
+      await expect(edicao.getByLabel('Preço')).toHaveValue('8,00')
+      await edicao.getByLabel('Nome').fill('Suco de cupuaçu')
+      await edicao.getByLabel('Preço').fill('9,50')
+      await conferirLargura(page)
+      await edicao.getByRole('button', { name: 'Cancelar' }).click()
+
+      await expect(linhaEmEdicao(page)).toHaveCount(0)
+      expect(await textoDe(linhaDoItem(page, 'Suco natural'))).toContain('R$ 8,00')
+      expect(pedidosDoCardapio(estado, 'PUT')).toHaveLength(0)
+
+      edicao = await abrirEdicao(page, 'Suco natural')
+      await edicao.getByLabel('Nome').fill('Suco de cupuaçu')
+      await edicao.getByLabel('Preço').fill('9,50')
+      await edicao.getByRole('button', { name: 'Salvar' }).click()
+
+      const salva = linhaDoItem(page, 'Suco de cupuaçu')
+      await expect(salva).toBeVisible()
+      expect(await textoDe(salva)).toContain('R$ 9,50')
+      await expect(linhaEmEdicao(page)).toHaveCount(0)
+      await expect(salva.getByRole('button', { name: 'Editar' })).toBeFocused()
+      const [envio] = pedidosDoCardapio(estado, 'PUT')
+      expect(envio.caminho).toBe('/api/v1/itens-cardapio/2')
+      expect(envio.corpo).toEqual({ nome: 'Suco de cupuaçu', preco: '9.50' })
+      await conferirLargura(page)
+    })
+
+    test('cenário 7: abrir outra edição descarta a primeira', async ({ page }) => {
+      await prepararApi(page, { itensCardapio: ITENS_EDICAO })
+      await abrirCardapio(page)
+
+      const primeira = await abrirEdicao(page, 'Suco natural')
+      await primeira.getByLabel('Nome').fill('Rascunho')
+      await linhaDoItem(page, 'marmita grande').getByRole('button', { name: 'Editar' }).click()
+
+      await expect(linhaEmEdicao(page)).toHaveCount(1)
+      await expect(linhaEmEdicao(page).getByLabel('Nome')).toHaveValue('marmita grande')
+      expect(await textoDe(linhaDoItem(page, 'Suco natural'))).toContain('R$ 8,00')
+      await expect(page.getByText('Rascunho')).toHaveCount(0)
+    })
+
+    test('cenário 7: o item inativo continua inativo com os valores novos', async ({ page }) => {
+      const estado = await prepararApi(page, { itensCardapio: ITENS_EDICAO })
+      await abrirCardapio(page)
+
+      const edicao = await abrirEdicao(page, 'Refrigerante lata')
+      await edicao.getByLabel('Preço').fill('7')
+      await edicao.getByRole('button', { name: 'Salvar' }).click()
+
+      const salva = linhaDoItem(page, 'Refrigerante lata')
+      await expect(linhaEmEdicao(page)).toHaveCount(0)
+      expect(await textoDe(salva)).toContain('R$ 7,00')
+      await expect(salva.getByText('Inativo')).toBeVisible()
+      expect(estado.cardapio.itens.find((item) => item.id === 3)).toMatchObject({
+        preco: '7.00',
+        ativo: false,
+      })
+    })
+
+    test('cenário 7: renomear só trocando maiúsculas do próprio nome é aceito', async ({
+      page,
+    }) => {
+      const estado = await prepararApi(page, { itensCardapio: ITENS_EDICAO })
+      await abrirCardapio(page)
+
+      const edicao = await abrirEdicao(page, 'marmita grande')
+      await edicao.getByLabel('Nome').fill('Marmita grande')
+      await edicao.getByRole('button', { name: 'Salvar' }).click()
+
+      await expect(linhaDoItem(page, 'Marmita grande')).toBeVisible()
+      await expect(linhaEmEdicao(page)).toHaveCount(0)
+      const [envio] = pedidosDoCardapio(estado, 'PUT')
+      expect(envio.corpo).toEqual({ nome: 'Marmita grande', preco: '28.00' })
+      expect(envio.corpo).not.toHaveProperty('ativo')
+    })
+
+    test('cenário 8: mostra as recusas de campo junto dos campos sem pedir ao servidor', async ({
+      page,
+    }) => {
+      const estado = await prepararApi(page, { itensCardapio: ITENS_EDICAO })
+      await abrirCardapio(page)
+
+      const edicao = await abrirEdicao(page, 'Suco natural')
+      await edicao.getByLabel('Nome').fill('MARMITA GRANDE')
+      await edicao.getByLabel('Preço').fill('0')
+      await edicao.getByRole('button', { name: 'Salvar' }).click()
+
+      await expect(edicao.getByText(MENSAGENS.NOME_REPETIDO)).toBeVisible()
+      await expect(edicao.getByText(MENSAGENS.PRECO_MAIOR_QUE_ZERO)).toBeVisible()
+      expect(pedidosDoCardapio(estado, 'PUT')).toHaveLength(0)
+      await conferirLargura(page)
+
+      await edicao.getByLabel('Nome').fill('Suco')
+      await expect(edicao.getByText(MENSAGENS.NOME_REPETIDO)).toHaveCount(0)
+      await expect(edicao.getByText(MENSAGENS.PRECO_MAIOR_QUE_ZERO)).toBeVisible()
+    })
+
+    test('cenário 8: o nome repetido recusado pelo servidor aparece junto do campo', async ({
+      page,
+    }) => {
+      const estado = await prepararApi(page, { itensCardapio: ITENS_EDICAO })
+      await abrirCardapio(page)
+
+      // Outra tela cadastra o nome depois da leitura desta.
+      estado.cardapio.itens.push(criarItem({ id: 9, nome: 'Feijoada', preco: '30.00' }))
+      const edicao = await abrirEdicao(page, 'Suco natural')
+      await edicao.getByLabel('Nome').fill('Feijoada')
+      await edicao.getByRole('button', { name: 'Salvar' }).click()
+
+      await expect(edicao.getByText(MENSAGENS.NOME_REPETIDO)).toBeVisible()
+      await expect(edicao.getByLabel('Nome')).toHaveAttribute('aria-invalid', 'true')
+      await expect(edicao.getByLabel('Nome')).toHaveValue('Feijoada')
+      expect(estado.cardapio.itens.find((item) => item.id === 2).nome).toBe('Suco natural')
+    })
+
+    test('cenário 8: no 404 avisa, fecha a edição e lê a lista de novo', async ({ page }) => {
+      const estado = await prepararApi(page, {
+        itensCardapio: ITENS_EDICAO,
+        responderCardapio: ({ pedido }) => (pedido.metodo === 'PUT' ? itemNaoEncontrado() : null),
+      })
+      await abrirCardapio(page)
+      const leiturasAntes = pedidosDoCardapio(estado).filter(ehLeitura).length
+
+      const edicao = await abrirEdicao(page, 'Suco natural')
+      await edicao.getByLabel('Preço').fill('9,50')
+      await edicao.getByRole('button', { name: 'Salvar' }).click()
+
+      await expect(
+        page.getByRole('alert').filter({ hasText: MENSAGENS.ITEM_NAO_ENCONTRADO })
+      ).toBeVisible()
+      await expect(linhaEmEdicao(page)).toHaveCount(0)
+      await expect(linhaDoItem(page, 'Suco natural')).toBeVisible()
+      expect(pedidosDoCardapio(estado).filter(ehLeitura).length).toBeGreaterThan(leiturasAntes)
+      await conferirLargura(page)
+    })
+
+    test('cenário 8: na falha de rede avisa e mantém a edição aberta', async ({ page }) => {
+      await prepararApi(page, {
+        itensCardapio: ITENS_EDICAO,
+        responderCardapio: async ({ pedido, rota }) => {
+          if (pedido.metodo !== 'PUT') return undefined
+          await rota.abort('failed')
+          return 'abortada'
+        },
+      })
+      await abrirCardapio(page)
+
+      const edicao = await abrirEdicao(page, 'Suco natural')
+      await edicao.getByLabel('Nome').fill('Suco de cupuaçu')
+      await edicao.getByLabel('Preço').fill('9,50')
+      await edicao.getByRole('button', { name: 'Salvar' }).click()
+
+      await expect(edicao.getByRole('alert').filter({ hasText: FALHA_SALVAR })).toBeVisible()
+      await expect(edicao.getByLabel('Nome')).toHaveValue('Suco de cupuaçu')
+      await expect(edicao.getByLabel('Preço')).toHaveValue('9,50')
+      await expect(edicao.getByRole('button', { name: 'Salvar' })).toBeEnabled()
+    })
+
+    test('cenário 8: o 500 avisa e mantém a edição aberta', async ({ page }) => {
+      await prepararApi(page, {
+        itensCardapio: ITENS_EDICAO,
+        responderCardapio: ({ pedido }) => (pedido.metodo === 'PUT' ? falhaDoServidor() : null),
+      })
+      await abrirCardapio(page)
+
+      const edicao = await abrirEdicao(page, 'Suco natural')
+      await edicao.getByLabel('Preço').fill('9,50')
+      await edicao.getByRole('button', { name: 'Salvar' }).click()
+
+      await expect(edicao.getByRole('alert').filter({ hasText: FALHA_SALVAR })).toBeVisible()
+      await expect(edicao.getByLabel('Preço')).toHaveValue('9,50')
+    })
+
+    test('cenário 7: o toque duplo em Salvar envia um único pedido', async ({ page }) => {
+      const espera = portao()
+      const estado = await prepararApi(page, {
+        itensCardapio: ITENS_EDICAO,
+        responderCardapio: async ({ pedido }) => {
+          if (pedido.metodo === 'PUT') await espera.aberto
+          return undefined
+        },
+      })
+      await abrirCardapio(page)
+
+      const edicao = await abrirEdicao(page, 'Suco natural')
+      await edicao.getByLabel('Preço').fill('9')
+      const salvar = edicao.getByRole('button', { name: 'Salvar' })
+      await salvar.dblclick()
+
+      await expect(salvar).toBeDisabled()
+      espera.liberar()
+      await expect(linhaEmEdicao(page)).toHaveCount(0)
+      expect(pedidosDoCardapio(estado, 'PUT')).toHaveLength(1)
     })
   })
 }

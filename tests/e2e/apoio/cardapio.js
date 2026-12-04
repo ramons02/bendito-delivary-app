@@ -142,6 +142,19 @@ export function cardapioSimulado(estado, { metodo, caminho, parametros, corpo })
     return item ? json(item, 200) : naoEncontrado()
   }
 
+  if (metodo === 'PUT') {
+    const entrada = conferirCorpo(corpo)
+    if (entrada.recusa) return entrada.recusa
+    const item = id === null ? null : existente()
+    if (!item) return naoEncontrado()
+    if (nomeRepetido(cardapio, entrada.nome, item.id)) {
+      return recusaDeCampo('nome', MENSAGENS.NOME_REPETIDO)
+    }
+    item.nome = entrada.nome
+    item.preco = entrada.preco
+    return json(item, 200)
+  }
+
   return recusaApi('Método não permitido neste endereço.', 405)
 }
 
@@ -231,6 +244,21 @@ export function linhaDoItem(page, nome) {
   return listaDoCardapio(page)
     .getByRole('listitem')
     .filter({ has: page.getByText(nome, { exact: true }) })
+}
+
+/** Linha que está com a edição aberta. */
+export function linhaEmEdicao(page) {
+  return listaDoCardapio(page)
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('button', { name: 'Salvar' }) })
+}
+
+/** Abre a edição do item pelo nome e devolve a linha em edição. */
+export async function abrirEdicao(page, nome) {
+  await linhaDoItem(page, nome).getByRole('button', { name: 'Editar' }).click()
+  const edicao = linhaEmEdicao(page)
+  await expect(edicao.getByLabel('Nome')).toHaveValue(nome)
+  return edicao
 }
 
 /** Nomes da lista na ordem da tela. */

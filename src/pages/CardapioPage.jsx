@@ -33,10 +33,17 @@ function lista(estado, acao) {
  * em cada grupo, o nome em ordem alfabética do português. Só a resposta da
  * leitura mais recente vale. Na falha, a tela avisa com `Tentar de novo`, sem
  * mostrar lista antiga, e o formulário do item novo continua disponível.
+ *
+ * Só uma edição fica aberta por vez: abrir outra descarta a anterior sem
+ * gravar. O item salvo troca a linha na lista, sem nova leitura. Quando o
+ * servidor não encontra o item, a página avisa, fecha a edição e lê a lista
+ * de novo.
  */
 export default function CardapioPage() {
   const [estado, despachar] = useReducer(lista, INICIAL)
   const [leitura, setLeitura] = useState(0)
+  const [editandoId, setEditandoId] = useState(null)
+  const [aviso, setAviso] = useState('')
   const ultimaLeitura = useRef(0)
 
   useEffect(() => {
@@ -61,9 +68,27 @@ export default function CardapioPage() {
   const lerDeNovo = () => setLeitura((atual) => atual + 1)
 
   const itemCriado = (item) => {
+    setAviso('')
     // Sem a lista na tela, a leitura é refeita para mostrar o cardápio com o item novo.
     if (estado.situacao === 'pronto') despachar({ tipo: 'gravado', item })
     else lerDeNovo()
+  }
+
+  const abrirEdicao = (id) => {
+    setAviso('')
+    setEditandoId(id)
+  }
+
+  const itemSalvo = (item) => {
+    setEditandoId(null)
+    despachar({ tipo: 'gravado', item })
+  }
+
+  // O item sumiu do servidor: avisa, fecha a edição e lê a lista de novo.
+  const itemNaoEncontrado = (mensagem) => {
+    setAviso(mensagem)
+    setEditandoId(null)
+    lerDeNovo()
   }
 
   const ordenados = useMemo(() => ordenarItens(estado.itens), [estado.itens])
@@ -76,6 +101,11 @@ export default function CardapioPage() {
         <h2 className="titulo-secao" id="cardapio-itens-titulo">
           {TEXTOS_CARDAPIO.ITENS}
         </h2>
+        {aviso && (
+          <p className="aviso-erro cardapio-aviso" role="alert">
+            {aviso}
+          </p>
+        )}
         {estado.situacao === 'carregando' && (
           <p className="texto-suave" role="status">
             {TEXTOS_CARDAPIO.CARREGANDO}
@@ -97,7 +127,16 @@ export default function CardapioPage() {
         {estado.situacao === 'pronto' && ordenados.length > 0 && (
           <ul className="itens-cardapio" aria-labelledby="cardapio-itens-titulo">
             {ordenados.map((item) => (
-              <ItemCardapioLinha key={item.id} item={item} />
+              <ItemCardapioLinha
+                key={item.id}
+                item={item}
+                itens={estado.itens}
+                editando={editandoId === item.id}
+                onEditar={abrirEdicao}
+                onCancelar={() => setEditandoId(null)}
+                onSalvo={itemSalvo}
+                onNaoEncontrado={itemNaoEncontrado}
+              />
             ))}
           </ul>
         )}
