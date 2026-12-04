@@ -182,3 +182,109 @@ export async function fecharJanelaDoPedido(usuario, numero) {
   await usuario.click(within(janela).getByRole('button', { name: 'Fechar' }))
   expect(screen.queryByRole('dialog')).toBeNull()
 }
+
+/** Item do pedido como a API devolve, a partir do nome, do preço e da quantidade. */
+export function itemDoPedido(itemCardapioId, nome, precoUnitario, quantidade) {
+  const subtotal = (Number(precoUnitario) * quantidade).toFixed(2)
+  return { itemCardapioId, nome, precoUnitario, quantidade, subtotal }
+}
+
+/**
+ * Os três pedidos do cenário 1 do guia rápido da lista, do mais recente para
+ * o mais antigo: Carla em cartão de débito, Bruno em dinheiro e Ana em PIX.
+ */
+export function pedidosDoGuia() {
+  return [
+    pedidoDoCupom({
+      id: 314,
+      numero: 3,
+      registradoEm: '2026-12-01T12:58:40-03:00',
+      cliente: 'Carla',
+      telefone: null,
+      observacao: null,
+      canal: 'IFOOD',
+      formaPagamento: 'CARTAO_DEBITO',
+      total: '36.00',
+      valorRecebido: null,
+      troco: null,
+      lancamentoId: 4835,
+      itens: [
+        itemDoPedido(3, 'Marmita grande', '28.00', 1),
+        itemDoPedido(7, 'Suco natural', '8.00', 1),
+      ],
+    }),
+    pedidoDoCupom({
+      id: 313,
+      numero: 2,
+      registradoEm: '2026-12-01T12:50:31-03:00',
+      cliente: 'Bruno',
+      telefone: null,
+      observacao: null,
+      canal: 'TELEFONE',
+      formaPagamento: 'DINHEIRO',
+      total: '20.00',
+      valorRecebido: '20.00',
+      troco: '0.00',
+      lancamentoId: 4830,
+      itens: [itemDoPedido(4, 'Marmita pequena', '20.00', 1)],
+    }),
+    pedidoDoCupom({
+      id: 312,
+      numero: 1,
+      registradoEm: '2026-12-01T12:35:09-03:00',
+      cliente: 'Ana',
+      canal: 'WHATSAPP_BALCAO',
+      formaPagamento: 'PIX',
+      total: '56.00',
+      valorRecebido: null,
+      troco: null,
+      lancamentoId: 4821,
+      itens: [itemDoPedido(3, 'Marmita grande', '28.00', 2)],
+    }),
+  ]
+}
+
+/** Resposta da lista dos pedidos do dia. */
+export const listaDoDia = (
+  itens = pedidosDoGuia(),
+  { diaId = 17, estado = 'EM_ANDAMENTO' } = {}
+) => ({
+  diaId,
+  estado,
+  itens,
+})
+
+/** Pedido marcado cancelado, como a resposta do cancelamento. */
+export const cancelado = (pedido, canceladoEm = '2026-12-01T13:05:00-03:00') => ({
+  ...pedido,
+  cancelado: true,
+  canceladoEm,
+})
+
+/** Seção `Pedidos de hoje`. */
+export function secaoPedidosDeHoje() {
+  return screen.getByRole('region', { name: 'Pedidos de hoje' })
+}
+
+/** Linhas da lista dos pedidos do dia, na ordem da tela. */
+export function linhasDaLista() {
+  const lista = screen.queryByRole('list', { name: 'Pedidos de hoje' })
+  if (!lista) return []
+  return within(lista).getAllByRole('listitem')
+}
+
+/** Linha da lista pelo número do pedido. */
+export function linhaDaLista(numero) {
+  return linhasDaLista().find(
+    (linha) => linha.querySelector('.pedido-num').textContent === `Pedido ${numero}`
+  )
+}
+
+export const MENSAGENS_LISTA = {
+  PEDIDO_NAO_ENCONTRADO: 'Pedido não encontrado.',
+  PEDIDO_JA_CANCELADO: 'Este pedido já foi cancelado.',
+  FALHA_CANCELAMENTO: 'Não foi possível cancelar o pedido.',
+  FALHA_LISTA: 'Não foi possível atualizar os pedidos.',
+  CARREGANDO: 'Carregando os pedidos do dia.',
+  VAZIA: 'Ainda não houve pedidos hoje.',
+}
