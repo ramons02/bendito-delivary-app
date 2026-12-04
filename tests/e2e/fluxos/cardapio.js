@@ -1,0 +1,345 @@
+import { expect, test } from '@playwright/test'
+import { prepararApi } from '../apoio.js'
+import {
+  MENSAGENS,
+  abrirCardapio,
+  cadastrar,
+  criarItem,
+  falhaDoServidor,
+  formularioNovo,
+  linhaDoItem,
+  listaDoCardapio,
+  nomesDaLista,
+  pedidosDoCardapio,
+  semRolagemHorizontal,
+} from '../apoio/cardapio.js'
+import { portao } from '../apoio/historico.js'
+
+const VAZIO = 'O cardápio está vazio. Cadastre o primeiro item.'
+const CARREGANDO = 'Carregando o cardápio...'
+const FALHA_CARREGAR = 'Não foi possível carregar o cardápio.'
+const FALHA_SALVAR = 'Não foi possível salvar o item. Tente de novo.'
+
+/** Texto visível de um elemento, com o espaço não separável trocado pelo comum. */
+async function textoDe(local) {
+  return (await local.textContent()).replace(/ /g, ' ')
+}
+
+function ehLeitura(pedido) {
+  return pedido.metodo === 'GET' && pedido.caminho === '/api/v1/itens-cardapio'
+}
+
+/**
+ * Cadastro e lista do cardápio (HU-014, cenários 1 a 6 do guia rápido), com a
+ * API simulada no lugar da API real. Em largura de celular, cada teste também
+ * confere que a página não rola na horizontal.
+ */
+export function testesCardapioCadastro({ celular = false } = {}) {
+  const conferirLargura = async (page) => {
+    if (celular) await semRolagemHorizontal(page)
+  }
+
+  test.describe('cadastro do cardápio', () => {
+    test('a aba Cardápio fica entre Vendas do dia e Histórico', async ({ page }) => {
+      await prepararApi(page)
+      await abrirCardapio(page)
+
+      const abas = page.getByRole('navigation', { name: 'Seções' }).getByRole('button')
+      await expect(abas).toHaveText(['Vendas do dia', 'Cardápio', 'Histórico', 'Sair'])
+      await expect(page.getByRole('button', { name: 'Cardápio', exact: true })).toHaveAttribute(
+        'aria-current',
+        'page'
+      )
+    })
+
+    test('cenário 1: cadastra o item e o vê na lista', async ({ page }) => {
+      const estado = await prepararApi(page)
+      await abrirCardapio(page)
+      await expect(page.getByText(VAZIO)).toBeVisible()
+      await conferirLargura(page)
+
+      await cadastrar(page, 'Marmita grande', '28,00')
+
+      const linha = linhaDoItem(page, 'Marmita grande')
+      await expect(linha).toBeVisible()
+      expect(await textoDe(linha)).toContain('R$ 28,00')
+      await expect(linha.getByText('Inativo')).toHaveCount(0)
+      const formulario = formularioNovo(page)
+      await expect(formulario.getByLabel('Nome do item')).toHaveValue('')
+      await expect(formulario.getByLabel('Preço')).toHaveValue('')
+      await expect(formulario.getByLabel('Nome do item')).toBeFocused()
+      await expect(page.getByText(VAZIO)).toHaveCount(0)
+
+      const [envio] = pedidosDoCardapio(estado, 'POST')
+      expect(envio.corpo).toEqual({ nome: 'Marmita grande', preco: '28.00' })
+      expect(estado.cardapio.itens).toEqual([
+        { id: 1, nome: 'Marmita grande', preco: '28.00', ativo: true },
+      ])
+      await conferirLargura(page)
+    })
+
+    test('cenário 2: mostra as recusas de campo de uma vez sem pedir ao servidor', async ({
+      page,
+    }) => {
+      const estado = await prepararApi(page)
+      await abrirCardapio(page)
+      const formulario = formularioNovo(page)
+
+      await formulario.getByLabel('Preço').fill('0')
+      await formulario.getByRole('button', { name: 'Adicionar ao cardápio' }).click()
+
+      await expect(formulario.getByText(MENSAGENS.NOME_OBRIGATORIO)).toBeVisible()
+      await expect(formulario.getByText(MENSAGENS.PRECO_MAIOR_QUE_ZERO)).toBeVisible()
+      expect(pedidosDoCardapio(estado, 'POST')).toHaveLength(0)
+      await conferirLargura(page)
+
+      await formulario.getByLabel('Nome do item').fill('S')
+      await expect(formulario.getByText(MENSAGENS.NOME_OBRIGATORIO)).toHaveCount(0)
+      await expect(formulario.getByText(MENSAGENS.PRECO_MAIOR_QUE_ZERO)).toBeVisible()
+
+      await formulario.getByLabel('Preço').fill('10,555')
+      await formulario.getByRole('button', { name: 'Adicionar ao cardápio' }).click()
+      await expect(formulario.getByText(MENSAGENS.PRECO_CASAS_DECIMAIS)).toBeVisible()
+
+      await formulario.getByLabel('Preço').fill('100000')
+      await formulario.getByRole('button', { name: 'Adicionar ao cardápio' }).click()
+      await expect(formulario.getByText(MENSAGENS.PRECO_ACIMA_DO_LIMITE)).toBeVisible()
+      expect(pedidosDoCardapio(estado, 'POST')).toHaveLength(0)
+      expect(estado.cardapio.itens).toHaveLength(0)
+    })
+
+    test('o nome aceita no máximo 60 caracteres na digitação', async ({ page }) => {
+      await prepararApi(page)
+      await abrirCardapio(page)
+      const nome = formularioNovo(page).getByLabel('Nome do item')
+
+      await nome.pressSequentially('a'.repeat(65))
+
+      await expect(nome).toHaveValue('a'.repeat(60))
+    })
+
+    test('cenário 3: recusa o nome repetido e aceita nomes com e sem acento', async ({ page }) => {
+      const estado = await prepararApi(page, { itensCardapio: [criarItem()] })
+      await abrirCardapio(page)
+      const formulario = formularioNovo(page)
+
+      await cadastrar(page, '  marmita GRANDE ', '30')
+
+      await expect(formulario.getByText(MENSAGENS.NOME_REPETIDO)).toBeVisible()
+      expect(pedidosDoCardapio(estado, 'POST')).toHaveLength(0)
+
+      await cadastrar(page, 'Água mineral', '4')
+      await expect(linhaDoItem(page, 'Água mineral')).toBeVisible()
+      await cadastrar(page, 'Agua mineral', '4')
+      await expect(linhaDoItem(page, 'Agua mineral')).toBeVisible()
+      expect(estado.cardapio.itens.map((item) => item.nome)).toEqual([
+        'Marmita grande',
+        'Água mineral',
+        'Agua mineral',
+      ])
+      await conferirLargura(page)
+    })
+
+    test('cenário 4: ordena os ativos primeiro e em ordem alfabética do português', async ({
+      page,
+    }) => {
+      await prepararApi(page, {
+        itensCardapio: [
+          criarItem({ id: 1, nome: 'Bolo', preco: '12.00' }),
+          criarItem({ id: 2, nome: 'Refrigerante lata', preco: '6.00', ativo: false }),
+          criarItem({ id: 3, nome: 'Água mineral', preco: '4.00' }),
+          criarItem({ id: 4, nome: 'Açaí', preco: '15.00', ativo: false }),
+        ],
+      })
+      await abrirCardapio(page)
+
+      expect(await nomesDaLista(page)).toEqual([
+        'Água mineral',
+        'Bolo',
+        'Açaí',
+        'Refrigerante lata',
+      ])
+      await expect(linhaDoItem(page, 'Açaí').getByText('Inativo')).toBeVisible()
+      await expect(linhaDoItem(page, 'Bolo').getByText('Inativo')).toHaveCount(0)
+      await conferirLargura(page)
+    })
+
+    test('cenário 4: mostra o carregamento enquanto a leitura não chega', async ({ page }) => {
+      const espera = portao()
+      await prepararApi(page, {
+        itensCardapio: [criarItem()],
+        responderCardapio: async ({ pedido }) => {
+          if (ehLeitura(pedido)) await espera.aberto
+          return undefined
+        },
+      })
+      await page.goto('/')
+      await page.getByRole('button', { name: 'Cardápio', exact: true }).click()
+
+      await expect(page.getByRole('status').filter({ hasText: CARREGANDO })).toBeVisible()
+      espera.liberar()
+      await expect(linhaDoItem(page, 'Marmita grande')).toBeVisible()
+      await expect(page.getByText(CARREGANDO)).toHaveCount(0)
+    })
+
+    test('cenário 4: na falha avisa, mantém o formulário e tenta de novo', async ({ page }) => {
+      let falhar = true
+      await prepararApi(page, {
+        itensCardapio: [criarItem()],
+        responderCardapio: ({ pedido }) =>
+          falhar && ehLeitura(pedido) ? falhaDoServidor() : undefined,
+      })
+      await page.goto('/')
+      await page.getByRole('button', { name: 'Cardápio', exact: true }).click()
+
+      await expect(page.getByRole('alert').filter({ hasText: FALHA_CARREGAR })).toBeVisible()
+      await expect(listaDoCardapio(page)).toHaveCount(0)
+      await expect(page.getByText(VAZIO)).toHaveCount(0)
+      await expect(
+        formularioNovo(page).getByRole('button', { name: 'Adicionar ao cardápio' })
+      ).toBeEnabled()
+      await conferirLargura(page)
+
+      falhar = false
+      await page.getByRole('button', { name: 'Tentar de novo' }).click()
+
+      await expect(linhaDoItem(page, 'Marmita grande')).toBeVisible()
+      await expect(page.getByText(FALHA_CARREGAR)).toHaveCount(0)
+    })
+
+    test('cenário 4: com todos os itens inativos mostra a lista e não o vazio', async ({
+      page,
+    }) => {
+      await prepararApi(page, {
+        itensCardapio: [criarItem({ nome: 'Refrigerante lata', ativo: false })],
+      })
+      await abrirCardapio(page)
+
+      await expect(linhaDoItem(page, 'Refrigerante lata')).toBeVisible()
+      await expect(page.getByText(VAZIO)).toHaveCount(0)
+    })
+
+    test('cenário 4: lê a lista de novo ao voltar para a aba e descarta o formulário', async ({
+      page,
+    }) => {
+      const estado = await prepararApi(page)
+      await abrirCardapio(page)
+      await expect(page.getByText(VAZIO)).toBeVisible()
+      const formulario = formularioNovo(page)
+      await formulario.getByLabel('Nome do item').fill('Rascunho')
+      await formulario.getByLabel('Preço').fill('9')
+      const leiturasAntes = pedidosDoCardapio(estado).filter(ehLeitura).length
+
+      // Item cadastrado por outra tela enquanto esta está aberta.
+      estado.cardapio.itens.push(criarItem({ id: 50, nome: 'Feijoada', preco: '30.00' }))
+      await page.getByRole('button', { name: 'Vendas do dia' }).click()
+      await expect(page.getByRole('form', { name: 'Registrar venda' })).toBeVisible()
+      await page.getByRole('button', { name: 'Cardápio', exact: true }).click()
+
+      await expect(linhaDoItem(page, 'Feijoada')).toBeVisible()
+      expect(pedidosDoCardapio(estado).filter(ehLeitura).length).toBeGreaterThan(leiturasAntes)
+      await expect(formulario.getByLabel('Nome do item')).toHaveValue('')
+      await expect(formulario.getByLabel('Preço')).toHaveValue('')
+    })
+
+    test('cenário 5: os itens continuam depois de recarregar a página', async ({ page }) => {
+      await prepararApi(page)
+      await abrirCardapio(page)
+      await cadastrar(page, 'Marmita grande', '28,00')
+      await expect(linhaDoItem(page, 'Marmita grande')).toBeVisible()
+      await cadastrar(page, 'Suco natural', '8')
+      await expect(linhaDoItem(page, 'Suco natural')).toBeVisible()
+
+      await page.reload()
+      await expect(page.getByRole('form', { name: 'Registrar venda' })).toBeVisible()
+      await page.getByRole('button', { name: 'Cardápio', exact: true }).click()
+
+      await expect(listaDoCardapio(page)).toBeVisible()
+      expect(await nomesDaLista(page)).toEqual(['Marmita grande', 'Suco natural'])
+      expect(await textoDe(linhaDoItem(page, 'Suco natural'))).toContain('R$ 8,00')
+    })
+
+    test('cenário 5: a tela não oferece exclusão', async ({ page }) => {
+      await prepararApi(page, { itensCardapio: [criarItem()] })
+      await abrirCardapio(page)
+
+      await expect(page.getByRole('button', { name: /excluir|apagar|remover/i })).toHaveCount(0)
+    })
+
+    test('cenário 6: o toque duplo envia um único pedido com o botão indisponível', async ({
+      page,
+    }) => {
+      const espera = portao()
+      const estado = await prepararApi(page, {
+        responderCardapio: async ({ pedido }) => {
+          if (pedido.metodo === 'POST') await espera.aberto
+          return undefined
+        },
+      })
+      await abrirCardapio(page)
+      const formulario = formularioNovo(page)
+      const botao = formulario.getByRole('button', { name: 'Adicionar ao cardápio' })
+      await formulario.getByLabel('Nome do item').fill('Marmita grande')
+      await formulario.getByLabel('Preço').fill('28')
+
+      await botao.dblclick()
+
+      await expect(botao).toBeDisabled()
+      espera.liberar()
+      await expect(linhaDoItem(page, 'Marmita grande')).toBeVisible()
+      await expect(botao).toBeEnabled()
+      expect(pedidosDoCardapio(estado, 'POST')).toHaveLength(1)
+      expect(estado.cardapio.itens).toHaveLength(1)
+    })
+
+    test('cenário 6: a falha de rede e o 500 avisam e mantêm o que foi digitado', async ({
+      page,
+    }) => {
+      let falha = 'rede'
+      await prepararApi(page, {
+        responderCardapio: async ({ pedido, rota }) => {
+          if (pedido.metodo !== 'POST') return undefined
+          if (falha === 'rede') {
+            await rota.abort('failed')
+            return 'abortada'
+          }
+          return falhaDoServidor()
+        },
+      })
+      await abrirCardapio(page)
+      const formulario = formularioNovo(page)
+      const botao = formulario.getByRole('button', { name: 'Adicionar ao cardápio' })
+
+      await cadastrar(page, 'Marmita grande', '28,00')
+      await expect(formulario.getByRole('alert').filter({ hasText: FALHA_SALVAR })).toBeVisible()
+      await expect(formulario.getByLabel('Nome do item')).toHaveValue('Marmita grande')
+      await expect(formulario.getByLabel('Preço')).toHaveValue('28,00')
+      await expect(botao).toBeEnabled()
+      await conferirLargura(page)
+
+      falha = '500'
+      await botao.click()
+      await expect(formulario.getByRole('alert').filter({ hasText: FALHA_SALVAR })).toBeVisible()
+      await expect(formulario.getByLabel('Nome do item')).toHaveValue('Marmita grande')
+      await expect(page.getByText(VAZIO)).toBeVisible()
+    })
+
+    test('cenário 6: o nome repetido recusado pelo servidor aparece junto do campo', async ({
+      page,
+    }) => {
+      const estado = await prepararApi(page)
+      await abrirCardapio(page)
+      await expect(page.getByText(VAZIO)).toBeVisible()
+
+      // Outra tela cadastra o mesmo nome depois da leitura desta.
+      estado.cardapio.itens.push(criarItem({ id: 9, nome: 'Feijoada', preco: '30.00' }))
+      await cadastrar(page, 'Feijoada', '30')
+
+      const formulario = formularioNovo(page)
+      await expect(formulario.getByText(MENSAGENS.NOME_REPETIDO)).toBeVisible()
+      await expect(formulario.getByLabel('Nome do item')).toHaveAttribute('aria-invalid', 'true')
+      await expect(formulario.getByLabel('Nome do item')).toHaveValue('Feijoada')
+      await expect(page.getByText(/\[nome\]/)).toHaveCount(0)
+    })
+  })
+}

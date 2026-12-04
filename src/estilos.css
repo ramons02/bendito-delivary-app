@@ -1200,3 +1200,65 @@ input {
 .resultado-valor {
   font-size: 2.2rem;
 }
+
+/* Cardápio */
+.itens-cardapio {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.item-cardapio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  background: var(--fundo-2);
+  border-radius: 14px;
+}
+
+.item-cardapio.inativo {
+  opacity: 0.6;
+}
+
+.item-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.item-acoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.item-edicao {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.item-cardapio .aviso-erro {
+  width: 100%;
+}
+
+.cardapio-falha {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.cardapio-aviso {
+  margin-bottom: 12px;
+}

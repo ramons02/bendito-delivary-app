@@ -25,6 +25,14 @@ export default function Cabecalho({ aba, onAba, onSair, saindo = false }) {
         </button>
         <button
           type="button"
+          className={`aba ${aba === 'cardapio' ? 'ativa' : ''}`}
+          aria-current={aba === 'cardapio' ? 'page' : undefined}
+          onClick={() => onAba('cardapio')}
+        >
+          Cardápio
+        </button>
+        <button
+          type="button"
           className={`aba ${aba === 'historico' ? 'ativa' : ''}`}
           aria-current={aba === 'historico' ? 'page' : undefined}
           onClick={() => onAba('historico')}
