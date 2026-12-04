@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ErroApi } from '../../src/services/api.js'
-import { atualizar, criar, listar } from '../../src/services/cardapioService.js'
+import { atualizar, criar, inativar, listar, reativar } from '../../src/services/cardapioService.js'
 
 function resposta(corpo, { ok = true, status = 200 } = {}) {
   return {
@@ -173,4 +173,24 @@ describe('cardapioService.atualizar', () => {
   })
 
   testesDeRejeicao(() => atualizar(7, { nome: 'Marmita grande', preco: '28,00' }))
+})
+
+describe.each([
+  ['inativar', inativar, false],
+  ['reativar', reativar, true],
+])('cardapioService.%s', (acao, chamar, ativo) => {
+  it('envia o PATCH sem corpo no caminho da ação e devolve o item', async () => {
+    fetch.mockResolvedValue(resposta({ ...ITEM, ativo }))
+
+    const item = await chamar(7)
+
+    expect(item.ativo).toBe(ativo)
+    const [endereco, opcoes] = fetch.mock.calls[0]
+    expect(endereco).toBe(`/api/v1/itens-cardapio/7/${acao}`)
+    expect(opcoes.method).toBe('PATCH')
+    expect(opcoes.credentials).toBe('include')
+    expect(opcoes.body).toBeUndefined()
+  })
+
+  testesDeRejeicao(() => chamar(7))
 })

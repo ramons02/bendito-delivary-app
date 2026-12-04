@@ -131,11 +131,19 @@ export function cardapioSimulado(estado, { metodo, caminho, parametros, corpo })
     return recusaApi('Método não permitido neste endereço.', 405)
   }
 
-  const partes = /^\/([^/]+)$/.exec(resto)
+  const partes = /^\/([^/]+)(?:\/(inativar|reativar))?$/.exec(resto)
   if (!partes) return recusaApi('Recurso não encontrado.', 404)
-  const [, idTexto] = partes
+  const [, idTexto, acao] = partes
   const id = idDaRota(decodeURIComponent(idTexto))
   const existente = () => cardapio.itens.find((item) => item.id === id)
+
+  if (acao) {
+    if (metodo !== 'PATCH') return recusaApi('Método não permitido neste endereço.', 405)
+    const item = id === null ? null : existente()
+    if (!item) return naoEncontrado()
+    item.ativo = acao === 'reativar'
+    return json(item, 200)
+  }
 
   if (metodo === 'GET') {
     const item = id === null ? null : existente()

@@ -5,7 +5,7 @@ import {
   TAMANHO_MAXIMO_NOME,
   TEXTOS_CARDAPIO,
 } from '../constants/cardapio.js'
-import { atualizar } from '../services/cardapioService.js'
+import { atualizar, inativar, reativar } from '../services/cardapioService.js'
 import { formatarMoedaTexto } from '../utils/formato.js'
 import { validarItem } from '../utils/itemCardapio.js'
 import CampoValor from './CampoValor.jsx'
@@ -118,9 +118,12 @@ function EdicaoItem({ item, itens, onCancelar, onSalvo, onNaoEncontrado }) {
 }
 
 /**
- * Linha da lista do cardápio: nome, preço, a etiqueta do item inativo e
- * `Editar`, que abre a edição no próprio item. Quando a edição fecha por
- * `Cancelar` ou depois de salvar, o foco volta ao `Editar` do item.
+ * Linha da lista do cardápio: nome, preço, a etiqueta do item inativo,
+ * `Editar`, que abre a edição no próprio item, e `Inativar` ou `Reativar`,
+ * sem confirmação. Quando a edição fecha por `Cancelar` ou depois de salvar,
+ * o foco volta ao `Editar` do item. Depois de inativar ou reativar, o item vai
+ * para a sua posição na lista e o foco fica no botão de situação dele. Na
+ * falha, o item fica como estava e a linha avisa até a próxima tentativa.
  */
 export default function ItemCardapioLinha({
   item,
@@ -129,16 +132,47 @@ export default function ItemCardapioLinha({
   onEditar,
   onCancelar,
   onSalvo,
+  onSituacaoAlterada,
   onNaoEncontrado,
 }) {
   const botaoEditar = useRef(null)
+  const botaoSituacao = useRef(null)
   const devolverFoco = useRef(false)
+  const focarSituacao = useRef(false)
+  const alterandoRef = useRef(false)
+  const [alterando, setAlterando] = useState(false)
+  const [falhaSituacao, setFalhaSituacao] = useState('')
 
   useEffect(() => {
     if (editando || !devolverFoco.current) return
     devolverFoco.current = false
     botaoEditar.current?.focus()
   }, [editando])
+
+  // A linha pode ter mudado de lugar na lista: o foco volta ao botão depois da nova ordem.
+  useEffect(() => {
+    if (!focarSituacao.current) return
+    focarSituacao.current = false
+    botaoSituacao.current?.focus()
+  }, [item.ativo])
+
+  const alterarSituacao = async () => {
+    if (alterandoRef.current) return
+    alterandoRef.current = true
+    setAlterando(true)
+    setFalhaSituacao('')
+    try {
+      const gravado = await (item.ativo ? inativar(item.id) : reativar(item.id))
+      if (gravado.ativo !== item.ativo) focarSituacao.current = true
+      onSituacaoAlterada?.(gravado)
+    } catch (erro) {
+      if (erro.status === 404) onNaoEncontrado?.(MENSAGENS_CARDAPIO.ITEM_NAO_ENCONTRADO)
+      else setFalhaSituacao(TEXTOS_CARDAPIO.FALHA_SITUACAO)
+    } finally {
+      alterandoRef.current = false
+      setAlterando(false)
+    }
+  }
 
   const fecharEdicao = (fechar) => {
     devolverFoco.current = true
@@ -171,7 +205,21 @@ export default function ItemCardapioLinha({
             >
               {TEXTOS_CARDAPIO.EDITAR}
             </button>
+            <button
+              type="button"
+              ref={botaoSituacao}
+              className="botao botao-mini botao-contorno"
+              onClick={alterarSituacao}
+              disabled={alterando}
+            >
+              {item.ativo ? TEXTOS_CARDAPIO.INATIVAR : TEXTOS_CARDAPIO.REATIVAR}
+            </button>
           </div>
+          {falhaSituacao && (
+            <p className="aviso-erro" role="alert">
+              {falhaSituacao}
+            </p>
+          )}
         </>
       )}
     </li>

@@ -33,3 +33,17 @@ export function atualizar(id, item) {
     corpo: corpoDoItem(item),
   })
 }
+
+function alterarSituacao(id, acao) {
+  return requisitar(`${CAMINHO}/${encodeURIComponent(String(id))}/${acao}`, { metodo: 'PATCH' })
+}
+
+/** Deixa o item inativo, mesmo que ele já esteja, e devolve o item. Não envia corpo. */
+export function inativar(id) {
+  return alterarSituacao(id, 'inativar')
+}
+
+/** Deixa o item ativo, mesmo que ele já esteja, e devolve o item. Não envia corpo. */
+export function reativar(id) {
+  return alterarSituacao(id, 'reativar')
+}

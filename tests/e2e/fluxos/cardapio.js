@@ -22,6 +22,7 @@ const VAZIO = 'O cardápio está vazio. Cadastre o primeiro item.'
 const CARREGANDO = 'Carregando o cardápio...'
 const FALHA_CARREGAR = 'Não foi possível carregar o cardápio.'
 const FALHA_SALVAR = 'Não foi possível salvar o item. Tente de novo.'
+const FALHA_SITUACAO = 'Não foi possível alterar a situação do item.'
 
 /** Texto visível de um elemento, com o espaço não separável trocado pelo comum. */
 async function textoDe(local) {
@@ -560,6 +561,174 @@ export function testesCardapioEdicao({ celular = false } = {}) {
       espera.liberar()
       await expect(linhaEmEdicao(page)).toHaveCount(0)
       expect(pedidosDoCardapio(estado, 'PUT')).toHaveLength(1)
+    })
+  })
+}
+
+const ITENS_SITUACAO = [
+  criarItem({ id: 1, nome: 'Marmita grande', preco: '28.00' }),
+  criarItem({ id: 2, nome: 'Refrigerante lata', preco: '6.00' }),
+  criarItem({ id: 3, nome: 'Suco natural', preco: '8.00' }),
+]
+
+function ehSituacao(pedido) {
+  return pedido.metodo === 'PATCH'
+}
+
+/**
+ * Inativar e reativar itens (HU-014, cenários 10 e 12 do guia rápido), com a
+ * API simulada no lugar da API real.
+ */
+export function testesCardapioSituacao({ celular = false } = {}) {
+  const conferirLargura = async (page) => {
+    if (celular) await semRolagemHorizontal(page)
+  }
+
+  test.describe('situação dos itens do cardápio', () => {
+    test('cenário 10: inativa e reativa o item sem confirmação', async ({ page }) => {
+      const estado = await prepararApi(page, { itensCardapio: ITENS_SITUACAO })
+      await abrirCardapio(page)
+
+      await linhaDoItem(page, 'Refrigerante lata').getByRole('button', { name: 'Inativar' }).click()
+
+      const inativo = linhaDoItem(page, 'Refrigerante lata')
+      await expect(inativo.getByText('Inativo')).toBeVisible()
+      const reativar = inativo.getByRole('button', { name: 'Reativar' })
+      await expect(reativar).toBeVisible()
+      await expect(reativar).toBeFocused()
+      expect(await nomesDaLista(page)).toEqual([
+        'Marmita grande',
+        'Suco natural',
+        'Refrigerante lata',
+      ])
+      expect(estado.cardapio.itens.find((item) => item.id === 2)).toEqual({
+        id: 2,
+        nome: 'Refrigerante lata',
+        preco: '6.00',
+        ativo: false,
+      })
+      const ativos = await page.evaluate(async () => (await fetch('/api/v1/itens-cardapio')).json())
+      expect(ativos.map((item) => item.nome)).toEqual(['Marmita grande', 'Suco natural'])
+      await conferirLargura(page)
+
+      await reativar.click()
+
+      const ativo = linhaDoItem(page, 'Refrigerante lata')
+      await expect(ativo.getByText('Inativo')).toHaveCount(0)
+      await expect(ativo.getByRole('button', { name: 'Inativar' })).toBeFocused()
+      expect(await nomesDaLista(page)).toEqual([
+        'Marmita grande',
+        'Refrigerante lata',
+        'Suco natural',
+      ])
+      const envios = pedidosDoCardapio(estado).filter(ehSituacao)
+      expect(envios.map((pedido) => pedido.caminho)).toEqual([
+        '/api/v1/itens-cardapio/2/inativar',
+        '/api/v1/itens-cardapio/2/reativar',
+      ])
+      expect(envios.every((pedido) => pedido.corpo === undefined)).toBe(true)
+      expect(estado.cardapio.itens.find((item) => item.id === 2)).toMatchObject({
+        nome: 'Refrigerante lata',
+        preco: '6.00',
+        ativo: true,
+      })
+    })
+
+    test('cenário 10: o nome do item inativo continua reservado', async ({ page }) => {
+      await prepararApi(page, {
+        itensCardapio: [criarItem({ nome: 'Refrigerante lata', preco: '6.00', ativo: false })],
+      })
+      await abrirCardapio(page)
+
+      await cadastrar(page, 'refrigerante LATA', '6')
+
+      await expect(formularioNovo(page).getByText(MENSAGENS.NOME_REPETIDO)).toBeVisible()
+    })
+
+    test('cenário 10: a tela não tem botão de excluir', async ({ page }) => {
+      await prepararApi(page, {
+        itensCardapio: [...ITENS_SITUACAO, criarItem({ id: 4, nome: 'Bolo', ativo: false })],
+      })
+      await abrirCardapio(page)
+
+      await expect(page.getByRole('button', { name: /excluir|apagar|remover/i })).toHaveCount(0)
+      await expect(listaDoCardapio(page).getByRole('button', { name: 'Inativar' })).toHaveCount(3)
+      await expect(listaDoCardapio(page).getByRole('button', { name: 'Reativar' })).toHaveCount(1)
+    })
+
+    test('cenário 12: com o pedido atrasado o botão fica indisponível e o toque duplo envia um só', async ({
+      page,
+    }) => {
+      const espera = portao()
+      const estado = await prepararApi(page, {
+        itensCardapio: ITENS_SITUACAO,
+        responderCardapio: async ({ pedido }) => {
+          if (ehSituacao(pedido)) await espera.aberto
+          return undefined
+        },
+      })
+      await abrirCardapio(page)
+      const botao = linhaDoItem(page, 'Refrigerante lata').getByRole('button', { name: 'Inativar' })
+
+      await botao.dblclick()
+
+      await expect(botao).toBeDisabled()
+      espera.liberar()
+      await expect(linhaDoItem(page, 'Refrigerante lata').getByText('Inativo')).toBeVisible()
+      expect(pedidosDoCardapio(estado).filter(ehSituacao)).toHaveLength(1)
+    })
+
+    test('cenário 12: a falha de rede e o 500 avisam e deixam o item como estava', async ({
+      page,
+    }) => {
+      let falha = 'rede'
+      const estado = await prepararApi(page, {
+        itensCardapio: ITENS_SITUACAO,
+        responderCardapio: async ({ pedido, rota }) => {
+          if (!ehSituacao(pedido)) return undefined
+          if (falha === 'rede') {
+            await rota.abort('failed')
+            return 'abortada'
+          }
+          return falhaDoServidor()
+        },
+      })
+      await abrirCardapio(page)
+      const linha = linhaDoItem(page, 'Refrigerante lata')
+
+      await linha.getByRole('button', { name: 'Inativar' }).click()
+      await expect(linha.getByRole('alert').filter({ hasText: FALHA_SITUACAO })).toBeVisible()
+      await expect(linha.getByText('Inativo')).toHaveCount(0)
+      await expect(linha.getByRole('button', { name: 'Inativar' })).toBeEnabled()
+      await conferirLargura(page)
+
+      falha = '500'
+      await linha.getByRole('button', { name: 'Inativar' }).click()
+      await expect(linha.getByRole('alert').filter({ hasText: FALHA_SITUACAO })).toBeVisible()
+      await expect(linha.getByText('Inativo')).toHaveCount(0)
+      expect(await nomesDaLista(page)).toEqual([
+        'Marmita grande',
+        'Refrigerante lata',
+        'Suco natural',
+      ])
+      expect(estado.cardapio.itens.every((item) => item.ativo)).toBe(true)
+    })
+
+    test('cenário 12: no 404 avisa e lê a lista de novo', async ({ page }) => {
+      const estado = await prepararApi(page, {
+        itensCardapio: ITENS_SITUACAO,
+        responderCardapio: ({ pedido }) => (ehSituacao(pedido) ? itemNaoEncontrado() : null),
+      })
+      await abrirCardapio(page)
+      const leiturasAntes = pedidosDoCardapio(estado).filter(ehLeitura).length
+
+      await linhaDoItem(page, 'Suco natural').getByRole('button', { name: 'Inativar' }).click()
+
+      await expect(
+        page.getByRole('alert').filter({ hasText: MENSAGENS.ITEM_NAO_ENCONTRADO })
+      ).toBeVisible()
+      await expect(linhaDoItem(page, 'Suco natural')).toBeVisible()
+      expect(pedidosDoCardapio(estado).filter(ehLeitura).length).toBeGreaterThan(leiturasAntes)
     })
   })
 }
