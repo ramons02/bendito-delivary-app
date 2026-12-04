@@ -4,8 +4,10 @@
  * abas, os filtros, os atalhos de período, os botões e a coluna de ações. O
  * modo vem de `data-imprimir` no body: `lista` esconde o detalhe e `detalhe`
  * mostra só o detalhe. A estornada continua identificada pela etiqueta e pelo
- * texto do estorno, que não dependem de cor. `pedido` leva só o cupom da janela
- * do pedido, em 80 mm, fundo branco e texto preto, com margem de página de 6 mm.
+ * texto do estorno, que não dependem de cor. `pedido` leva só o modelo escolhido
+ * na janela do pedido (o cupom ou a comanda da cozinha), em 80 mm, fundo branco
+ * e texto preto, com margem de página de 6 mm; `ambos` leva o cupom e, depois de
+ * uma quebra de página, a comanda, nas mesmas condições.
  */
 @media print {
   html,
@@ -108,16 +110,23 @@
     display: none !important;
   }
 
-  /* Modo pedido: só o cupom, sem a tela por trás, sem fundo escurecido e sem botões. */
-  body[data-imprimir='pedido'] > :not(.cupom-fundo) {
+  /*
+   * Modos pedido e ambos: só o modelo da janela do pedido, sem a tela por trás,
+   * sem fundo escurecido e sem botões. No pedido, a área do modelo tem só o
+   * cupom ou só a comanda; no ambos, o cupom e a comanda, cada um numa folha.
+   */
+  body[data-imprimir='pedido'] > :not(.cupom-fundo),
+  body[data-imprimir='ambos'] > :not(.cupom-fundo) {
     display: none !important;
   }
 
-  body[data-imprimir='pedido'] .cupom-fundo {
+  body[data-imprimir='pedido'] .cupom-fundo,
+  body[data-imprimir='ambos'] .cupom-fundo {
     display: block !important;
   }
 
-  body[data-imprimir='pedido'] .modal-cupom {
+  body[data-imprimir='pedido'] .modal-cupom,
+  body[data-imprimir='ambos'] .modal-cupom {
     page: cupom;
     width: 80mm !important;
     max-width: 80mm !important;
@@ -128,7 +137,10 @@
     background: #fff !important;
   }
 
-  body[data-imprimir='pedido'] .cupom {
+  body[data-imprimir='pedido'] .cupom,
+  body[data-imprimir='ambos'] .cupom,
+  body[data-imprimir='pedido'] .comanda,
+  body[data-imprimir='ambos'] .comanda {
     margin: 0;
     padding: 0;
     border: 0;
@@ -138,22 +150,43 @@
   }
 
   body[data-imprimir='pedido'] .cupom *,
-  body[data-imprimir='pedido'] .cupom-cancelado {
+  body[data-imprimir='ambos'] .cupom *,
+  body[data-imprimir='pedido'] .comanda *,
+  body[data-imprimir='ambos'] .comanda *,
+  body[data-imprimir='pedido'] .cupom-cancelado,
+  body[data-imprimir='ambos'] .cupom-cancelado {
     color: #000 !important;
   }
 
   body[data-imprimir='pedido'] .cupom-topo,
+  body[data-imprimir='ambos'] .cupom-topo,
   body[data-imprimir='pedido'] .cupom-itens,
-  body[data-imprimir='pedido'] .cupom-rodape {
+  body[data-imprimir='ambos'] .cupom-itens,
+  body[data-imprimir='pedido'] .cupom-rodape,
+  body[data-imprimir='ambos'] .cupom-rodape,
+  body[data-imprimir='pedido'] .cupom-cancelado,
+  body[data-imprimir='ambos'] .cupom-cancelado,
+  body[data-imprimir='pedido'] .comanda-topo,
+  body[data-imprimir='ambos'] .comanda-topo,
+  body[data-imprimir='pedido'] .comanda-itens,
+  body[data-imprimir='ambos'] .comanda-itens,
+  body[data-imprimir='pedido'] .comanda-obs,
+  body[data-imprimir='ambos'] .comanda-obs {
     border-color: #000 !important;
   }
 
-  body[data-imprimir='pedido'] .cupom-cancelado {
-    border-color: #000 !important;
-  }
-
-  body[data-imprimir='pedido'] .cupom-itens li {
+  body[data-imprimir='pedido'] .cupom-itens li,
+  body[data-imprimir='ambos'] .cupom-itens li,
+  body[data-imprimir='pedido'] .comanda-itens li,
+  body[data-imprimir='ambos'] .comanda-itens li {
     break-inside: avoid;
+  }
+
+  /* No modo ambos, a comanda começa numa folha nova, depois do cupom. */
+  body[data-imprimir='ambos'] .comanda {
+    margin-top: 0;
+    break-before: page;
+    page-break-before: always;
   }
 
   @page {
