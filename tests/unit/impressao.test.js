@@ -36,6 +36,18 @@ describe('imprimir', () => {
     expect(document.body.hasAttribute('data-imprimir')).toBe(false)
   })
 
+  it('modo ambos: marca o body, chama a impressão uma vez e remove a marca no afterprint', () => {
+    imprimir('ambos')
+
+    expect(window.print).toHaveBeenCalledTimes(1)
+    expect(impressoes).toEqual(['ambos'])
+    expect(document.body.getAttribute('data-imprimir')).toBe('ambos')
+
+    window.dispatchEvent(new Event('afterprint'))
+
+    expect(document.body.hasAttribute('data-imprimir')).toBe(false)
+  })
+
   it('remove a marca no afterprint', () => {
     imprimir('lista')
 

@@ -66,13 +66,27 @@ export const TEXTOS_CUPOM = {
   IMPRIMIR: 'Imprimir',
 }
 
+/** Textos da comanda da cozinha e do seletor do modelo de impressão. */
+export const TEXTOS_COMANDA = {
+  COZINHA: 'Cozinha',
+  CLIENTE: 'Cliente:',
+  OBSERVACAO: 'Observação',
+  MODELO: 'Modelo de impressão',
+  ABA_CUPOM: 'Cupom',
+  ABA_COMANDA: 'Comanda da cozinha',
+  IMPRIMIR_AMBOS: 'Imprimir cupom e comanda',
+}
+
 /** Nome da janela e título do cupom, com o número do pedido no dia. */
 export function textoNumeroPedido(numero) {
   return `Pedido ${numero}`
 }
 
-/** Modo da folha de impressão que leva só o cupom ao papel. */
+/** Modo da folha de impressão que leva ao papel só o modelo escolhido na janela. */
 export const MODO_IMPRESSAO_PEDIDO = 'pedido'
+
+/** Modo da folha de impressão que leva o cupom e, na folha seguinte, a comanda. */
+export const MODO_IMPRESSAO_AMBOS = 'ambos'
 
 export const QUANTIDADE_MAXIMA = 999
 export const TAMANHO_MAXIMO_CLIENTE = 60
