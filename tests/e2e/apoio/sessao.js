@@ -10,6 +10,9 @@ import { expect } from '@playwright/test'
 export const USUARIO_TESTE = 'admin'
 export const SENHA_TESTE = 'senha-de-teste'
 export const SEGUNDOS_SESSAO = 28800
+export const MAX_TENTATIVAS = 5
+export const SEGUNDOS_BLOQUEIO = 30
+export const LOGIN_BLOQUEADO = 'Muitas tentativas erradas. Tente de novo em instantes.'
 
 const COOKIE = 'bf_sessao'
 const CODIGO_SIMULADO = 'Q2hhdmVEZVNlc3Nhb1NpbXVsYWRhUGFyYVRlc3Rlc0EwMQ'
@@ -36,7 +39,25 @@ export function criarEstadoSessao({
   sessaoAtiva = true,
   segundosRestantes = SEGUNDOS_SESSAO,
 } = {}) {
-  return { ativa: sessaoAtiva, segundosRestantes, pedidos: [] }
+  // O controle de tentativas usa um relógio próprio, em milissegundos, que só
+  // anda por `avancarRelogio`: assim a simulação e o relógio do navegador
+  // andam juntos, sem depender do tempo real que o teste leva.
+  return {
+    ativa: sessaoAtiva,
+    segundosRestantes,
+    pedidos: [],
+    falhasSeguidas: 0,
+    bloqueadoAte: 0,
+    relogio: 0,
+  }
+}
+
+/** Recusa do bloqueio do login, com os segundos que faltam no `Retry-After`. */
+function recusaBloqueio(segundos) {
+  return {
+    ...erroApi(LOGIN_BLOQUEADO, 429),
+    headers: { 'Retry-After': String(segundos), 'Cache-Control': 'no-store' },
+  }
 }
 
 function corpoDoPedido(requisicao) {
@@ -76,9 +97,21 @@ export function sessaoSimulada(sessao, metodo, corpo) {
         400
       )
     }
+    // Como no servidor: durante o bloqueio nada é conferido nem gravado.
+    if (sessao.bloqueadoAte > sessao.relogio) {
+      return recusaBloqueio(Math.max(1, Math.ceil((sessao.bloqueadoAte - sessao.relogio) / 1000)))
+    }
     if (usuario.toLowerCase() !== USUARIO_TESTE || senha !== SENHA_TESTE) {
+      const falhas = sessao.falhasSeguidas + 1
+      if (falhas >= MAX_TENTATIVAS) {
+        sessao.falhasSeguidas = 0
+        sessao.bloqueadoAte = sessao.relogio + SEGUNDOS_BLOQUEIO * 1000
+        return recusaBloqueio(SEGUNDOS_BLOQUEIO)
+      }
+      sessao.falhasSeguidas = falhas
       return erroApi('Usuário ou senha incorretos.', 401)
     }
+    sessao.falhasSeguidas = 0
     sessao.ativa = true
     sessao.segundosRestantes = SEGUNDOS_SESSAO
     return {
@@ -129,6 +162,15 @@ export async function entrarPeloLogin(page, { usuario = USUARIO_TESTE, senha = S
     .getByRole('form', { name: 'Acesso ao caixa' })
     .getByRole('button', { name: 'Entrar' })
     .click()
+}
+
+/**
+ * Avança juntos o relógio do navegador (`page.clock`, instalado pelo teste) e
+ * o relógio do controle de tentativas da simulação.
+ */
+export async function avancarRelogio(page, estado, segundos) {
+  estado.sessao.relogio += segundos * 1000
+  await page.clock.runFor(segundos * 1000)
 }
 
 /** Pedidos de sessão de um método. */
