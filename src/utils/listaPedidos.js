@@ -29,11 +29,13 @@ export function textoLinhaPedido(pedido) {
 }
 
 /**
- * Botões da linha: `Reimprimir` sempre; `Cancelar pedido` só no pedido não
- * cancelado de um dia em andamento.
+ * Botões da linha: `Reimprimir` sempre; `WhatsApp` no pedido não cancelado,
+ * também no dia encerrado; `Cancelar pedido` só no pedido não cancelado de um
+ * dia em andamento.
  */
 export function botoesDaLinha(pedido, estadoDia) {
   const botoes = [BOTOES_LINHA.REIMPRIMIR]
+  if (!pedido?.cancelado) botoes.push(BOTOES_LINHA.WHATSAPP)
   if (!pedido?.cancelado && estadoDia === DIA_EM_ANDAMENTO) botoes.push(BOTOES_LINHA.CANCELAR)
   return botoes
 }

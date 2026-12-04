@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   BOTOES_LINHA,
   DIA_EM_ANDAMENTO,
+  ORIGEM_WHATSAPP,
   TEXTOS_LISTA_PEDIDOS as T,
 } from '../constants/listaPedidos.js'
 import { formatarMoedaTexto } from '../utils/formato.js'
@@ -15,7 +16,9 @@ import { botoesDaLinha, textoLinhaPedido } from '../utils/listaPedidos.js'
  * delas; `pedindo` deixa `Tentar de novo` indisponível durante o novo pedido.
  *
  * `Reimprimir` chama `onReimprimir` com o pedido e o botão tocado, para o foco
- * voltar a ele quando a janela do pedido fechar. `Cancelar pedido` abre na
+ * voltar a ele quando a janela do pedido fechar. `WhatsApp`, só no pedido não
+ * cancelado, chama a mesma ação com a origem `whatsapp` como terceiro
+ * argumento, para a janela abrir na seção das mensagens. `Cancelar pedido` abre na
  * própria linha `Confirmar cancelamento` e `Voltar`, uma linha por vez, com o
  * foco em `Voltar`; `Voltar` fecha sem enviar e devolve o foco. `onCancelar`
  * recebe o pedido e devolve `{ pedido }` no sucesso, `{ fechar }` quando a
@@ -115,6 +118,15 @@ export default function ListaPedidos({
         >
           {T.REIMPRIMIR}
         </button>
+        {botoes.includes(BOTOES_LINHA.WHATSAPP) && (
+          <button
+            type="button"
+            className="botao botao-mini botao-contorno"
+            onClick={(evento) => onReimprimir?.(pedido, evento.currentTarget, ORIGEM_WHATSAPP)}
+          >
+            {T.WHATSAPP}
+          </button>
+        )}
         {botoes.includes(BOTOES_LINHA.CANCELAR) &&
           (confirmando ? (
             <>

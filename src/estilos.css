@@ -1839,3 +1839,96 @@ input {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 }
+
+/* WhatsApp da janela do pedido: mensagens prontas e link, igual ao protótipo. */
+.visualmente-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.whats {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--contorno);
+  min-width: 0;
+}
+
+.whats-titulo {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.whats-etapas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.whats-opcao {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* O botão de opção nativo cobre a pílula inteira, invisível, e leva o toque e o teclado. */
+.whats-opcao input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.whats-opcao:has(input:focus-visible) {
+  outline: 3px solid var(--laranja-escuro);
+  outline-offset: 2px;
+}
+
+.whats-previa {
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--fundo-2);
+  border-radius: 14px;
+  font: inherit;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.whats-fone {
+  margin: 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.whats-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+a.botao {
+  text-decoration: none;
+}
+
+@media (max-width: 700px) {
+  .whats-acoes .botao {
+    flex: 1 1 140px;
+  }
+}

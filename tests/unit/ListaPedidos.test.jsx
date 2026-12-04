@@ -63,21 +63,29 @@ describe('ListaPedidos', () => {
     expect(within(linha).getByText('Cancelado')).toBeInTheDocument()
     expect(linha).toHaveClass('cancelado')
     expect(botoesDe(linha)).toEqual(['Reimprimir'])
-    expect(botoesDe(linhaDaLista(3))).toEqual(['Reimprimir', 'Cancelar pedido'])
-    expect(botoesDe(linhaDaLista(1))).toEqual(['Reimprimir', 'Cancelar pedido'])
+    expect(botoesDe(linhaDaLista(3))).toEqual(['Reimprimir', 'WhatsApp', 'Cancelar pedido'])
+    expect(botoesDe(linhaDaLista(1))).toEqual(['Reimprimir', 'WhatsApp', 'Cancelar pedido'])
   })
 
-  it('não mostra WhatsApp em nenhuma linha', () => {
-    mostrar()
-    expect(screen.queryByRole('button', { name: 'WhatsApp' })).toBeNull()
+  it('mostra WhatsApp nas linhas não canceladas e nenhum na cancelada', () => {
+    const [carla, bruno, ana] = pedidosDoGuia()
+    mostrar({ lista: listaDoDia([carla, cancelado(bruno), ana]) })
+
+    expect(within(linhaDaLista(3)).getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument()
+    expect(within(linhaDaLista(1)).getByRole('button', { name: 'WhatsApp' })).toBeInTheDocument()
+    expect(within(linhaDaLista(2)).queryByRole('button', { name: 'WhatsApp' })).toBeNull()
   })
 
-  it('no dia encerrado mostra as linhas sem Cancelar pedido', () => {
-    mostrar({ lista: listaDoDia(pedidosDoGuia(), { estado: 'ENCERRADO' }) })
+  it('no dia encerrado mostra as linhas sem Cancelar pedido e com WhatsApp nas não canceladas', () => {
+    const [carla, bruno, ana] = pedidosDoGuia()
+    mostrar({ lista: listaDoDia([carla, cancelado(bruno), ana], { estado: 'ENCERRADO' }) })
 
     expect(linhasDaLista()).toHaveLength(3)
     expect(screen.queryByRole('button', { name: 'Cancelar pedido' })).toBeNull()
     expect(screen.getAllByRole('button', { name: 'Reimprimir' })).toHaveLength(3)
+    expect(botoesDe(linhaDaLista(3))).toEqual(['Reimprimir', 'WhatsApp'])
+    expect(botoesDe(linhaDaLista(2))).toEqual(['Reimprimir'])
+    expect(botoesDe(linhaDaLista(1))).toEqual(['Reimprimir', 'WhatsApp'])
   })
 
   it('Reimprimir chama a ação com o pedido da linha e o botão tocado', async () => {
