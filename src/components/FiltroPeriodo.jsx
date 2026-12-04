@@ -18,7 +18,11 @@ export default function FiltroPeriodo({ dataInicial, dataFinal, hoje, onMudar, c
   const temData = Boolean(dataInicial || dataFinal)
 
   return (
-    <div className="cartao historico-topo" role="group" aria-label={TEXTOS_HISTORICO.FILTRO}>
+    <div
+      className="cartao historico-topo nao-imprimir"
+      role="group"
+      aria-label={TEXTOS_HISTORICO.FILTRO}
+    >
       <div className="filtros">
         <div className="campo">
           <label htmlFor={idDe}>{TEXTOS_HISTORICO.DE}</label>

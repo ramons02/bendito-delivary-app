@@ -160,7 +160,7 @@ describe('DetalheFechamento', () => {
     expect(Object.fromEntries(valoresDaJanela())['Troco que estava na gaveta']).toBe('R$ 0,00')
   })
 
-  it('não oferece nenhuma ação de escrita, só Voltar ao histórico e a exportação', async () => {
+  it('não oferece nenhuma ação de escrita, só Voltar ao histórico, a exportação e a impressão', async () => {
     await abrirComDetalhe(detalheDoExemplo())
 
     const janela = screen.getByRole('dialog', { name: 'Detalhe do caixa' })
@@ -168,6 +168,7 @@ describe('DetalheFechamento', () => {
     expect(botoes.map((botao) => botao.textContent)).toEqual([
       'Voltar ao histórico',
       'Exportar CSV',
+      'Imprimir',
     ])
     for (const nome of [/Estornar/, /Cancelar/, /Reabrir/, /Reimprimir/, /WhatsApp/]) {
       expect(within(janela).queryByRole('button', { name: nome })).toBeNull()

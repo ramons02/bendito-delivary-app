@@ -5,6 +5,7 @@ import DetalheFechamento from '../../src/components/DetalheFechamento.jsx'
 import { ErroApi } from '../../src/services/api.js'
 import { obterDetalhe } from '../../src/services/detalheDiaService.js'
 import { baixarCsvDetalhe } from '../../src/services/exportacaoService.js'
+import { imprimir } from '../../src/utils/impressao.js'
 import { adiado, detalheDoExemplo } from './apoioDetalhe.js'
 
 vi.mock('../../src/services/detalheDiaService.js', () => ({
@@ -14,6 +15,10 @@ vi.mock('../../src/services/detalheDiaService.js', () => ({
 vi.mock('../../src/services/exportacaoService.js', () => ({
   baixarCsvLista: vi.fn(),
   baixarCsvDetalhe: vi.fn(),
+}))
+
+vi.mock('../../src/utils/impressao.js', () => ({
+  imprimir: vi.fn(),
 }))
 
 beforeEach(() => {
@@ -74,5 +79,26 @@ describe('Exportar CSV no detalhe', () => {
     expect(screen.getByRole('heading', { name: 'Vendas de 01/12/2026' })).toBeInTheDocument()
     expect(obterDetalhe).toHaveBeenCalledTimes(1)
     expect(within(janela()).getByRole('button', { name: 'Exportar CSV' })).toBeEnabled()
+  })
+})
+
+describe('Imprimir no detalhe', () => {
+  it('abre a impressão no modo do detalhe', async () => {
+    const usuario = userEvent.setup()
+    obterDetalhe.mockResolvedValue(detalheDoExemplo())
+    render(<DetalheFechamento diaId={17} onFechar={vi.fn()} />)
+    await screen.findByRole('heading', { name: 'Vendas de 01/12/2026' })
+
+    await usuario.click(within(janela()).getByRole('button', { name: 'Imprimir' }))
+
+    expect(imprimir).toHaveBeenCalledTimes(1)
+    expect(imprimir).toHaveBeenCalledWith('detalhe')
+  })
+
+  it('não aparece enquanto o detalhe carrega', () => {
+    obterDetalhe.mockReturnValue(adiado().promessa)
+    render(<DetalheFechamento diaId={17} onFechar={vi.fn()} />)
+
+    expect(within(janela()).queryByRole('button', { name: 'Imprimir' })).toBeNull()
   })
 })

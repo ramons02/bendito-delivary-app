@@ -4,9 +4,11 @@ import DetalheFechamento from '../components/DetalheFechamento.jsx'
 import FiltroPeriodo from '../components/FiltroPeriodo.jsx'
 import TabelaHistorico from '../components/TabelaHistorico.jsx'
 import TotaisPeriodo from '../components/TotaisPeriodo.jsx'
+import { MODOS_IMPRESSAO, TEXTOS_EXPORTACAO } from '../constants/exportacao.js'
 import { TEXTOS_HISTORICO } from '../constants/historico.js'
 import { listarEncerrados } from '../services/diaService.js'
 import { baixarCsvLista } from '../services/exportacaoService.js'
+import { imprimir } from '../utils/impressao.js'
 
 const FILTRO_VAZIO = { dataInicial: '', dataFinal: '' }
 
@@ -28,7 +30,8 @@ const FILTRO_VAZIO = { dataInicial: '', dataFinal: '' }
  * `Exportar CSV` baixa a lista do período do filtro exibido, montada pelo
  * servidor. Fica indisponível quando o período não tem dias encerrados, e
  * também enquanto a lista carrega ou depois de uma falha, quando a tela ainda
- * não sabe se há dias.
+ * não sabe se há dias. `Imprimir` abre a impressão no modo da lista, com a
+ * mesma regra de indisponibilidade.
  */
 export default function HistoricoPage() {
   const [filtro, setFiltro] = useState(FILTRO_VAZIO)
@@ -104,6 +107,14 @@ export default function HistoricoPage() {
       >
         <div className="acoes">
           <BotaoExportarCsv indisponivel={semDias} aoExportar={() => baixarCsvLista(filtro)} />
+          <button
+            type="button"
+            className="botao botao-contorno"
+            disabled={semDias}
+            onClick={() => imprimir(MODOS_IMPRESSAO.LISTA)}
+          >
+            {TEXTOS_EXPORTACAO.IMPRIMIR}
+          </button>
         </div>
       </FiltroPeriodo>
 

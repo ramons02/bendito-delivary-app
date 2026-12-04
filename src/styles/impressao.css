@@ -1,0 +1,113 @@
+/*
+ * Folha de impressão dos relatórios do caixa. Fundo branco, texto escuro e
+ * sem sombra; o papel traz só o relatório, sem o cabeçalho do sistema, as
+ * abas, os filtros, os atalhos de período, os botões e a coluna de ações. O
+ * modo vem de `data-imprimir` no body: `lista` esconde o detalhe e `detalhe`
+ * mostra só o detalhe. A estornada continua identificada pela etiqueta e pelo
+ * texto do estorno, que não dependem de cor.
+ */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  .app {
+    max-width: none;
+    padding: 0;
+  }
+
+  .cabecalho,
+  .abas,
+  .aba,
+  .nao-imprimir,
+  .historico-topo,
+  .atalhos-periodo,
+  .tabela .acao,
+  button,
+  .botao,
+  .aviso-exportacao {
+    display: none !important;
+  }
+
+  .cartao,
+  .modal,
+  .resumo-grade div,
+  .mov {
+    background: #fff !important;
+    color: #111 !important;
+    border: 1px solid #999 !important;
+    box-shadow: none !important;
+  }
+
+  .titulo-script,
+  .titulo-secao,
+  .resumo-grade dd,
+  .resumo-grade .positivo,
+  .resumo-grade .negativo,
+  .lista-def dd,
+  .mov-valor {
+    color: #111 !important;
+  }
+
+  .texto-suave,
+  .vazio-bloco,
+  .tabela th,
+  .resumo-grade dt,
+  .lista-def dt,
+  .mov-hora,
+  .mov-detalhe,
+  .mov-desc {
+    color: #333 !important;
+  }
+
+  .etiqueta {
+    background: none !important;
+    color: #111 !important;
+    border: 1px solid #666;
+  }
+
+  .mov.estornada {
+    opacity: 1;
+    border-left-color: #666 !important;
+  }
+
+  /* A lista e as movimentações vão inteiras ao papel, sem rolagem. */
+  .tabela-rolagem,
+  .movs {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .tabela {
+    min-width: 0;
+  }
+
+  .modal-fundo {
+    position: static !important;
+    inset: auto;
+    background: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .modal {
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border-radius: 0 !important;
+  }
+
+  body[data-imprimir='lista'] .modal-fundo {
+    display: none !important;
+  }
+
+  body[data-imprimir='detalhe'] .historico > :not(.modal-fundo) {
+    display: none !important;
+  }
+
+  @page {
+    margin: 10mm;
+  }
+}

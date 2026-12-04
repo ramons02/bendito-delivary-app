@@ -311,3 +311,113 @@ export function testesExportacaoDetalhe() {
     })
   }
 }
+
+/** Troca `window.print` por um registro do modo marcado no body a cada chamada. */
+async function registrarImpressoes(page) {
+  await page.addInitScript(() => {
+    window.__impressoes = []
+    window.print = () => {
+      window.__impressoes.push(document.body.dataset.imprimir ?? null)
+    }
+  })
+}
+
+const impressoes = (page) => page.evaluate(() => window.__impressoes)
+
+/** Fim da impressão, como o navegador avisa ao fechar a janela de impressão. */
+async function terminarImpressao(page) {
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+  await page.emulateMedia({ media: 'screen' })
+}
+
+async function fundoDoBody(page) {
+  return page.evaluate(() => {
+    const estilo = getComputedStyle(document.body)
+    return { cor: estilo.backgroundColor, imagem: estilo.backgroundImage }
+  })
+}
+
+/**
+ * Impressão (HU-011, cenários 13 a 15 do guia rápido): o modo da lista no
+ * histórico e o do detalhe na janela, o papel em fundo branco sem cabeçalho,
+ * abas, filtros, atalhos, botões e coluna de ações, a estornada identificada
+ * por texto, `Imprimir` indisponível no período vazio e a tela como estava
+ * depois do `afterprint`.
+ */
+export function testesImpressao() {
+  test('imprime a lista com os totais e a tabela, sem navegação nem botões', async ({ page }) => {
+    await registrarImpressoes(page)
+    await prepararApi(page, massaDaExportacao())
+    await abrirHistoricoCarregado(page)
+    await filtrar(page, '2026-03-10', '2026-03-11')
+    const historico = page.getByRole('region', { name: 'Histórico de dias encerrados' })
+
+    await historico.getByRole('button', { name: 'Imprimir' }).click()
+
+    expect(await impressoes(page)).toEqual(['lista'])
+    await page.emulateMedia({ media: 'print' })
+    expect(await fundoDoBody(page)).toEqual({ cor: 'rgb(255, 255, 255)', imagem: 'none' })
+    await expect(page.locator('header.cabecalho')).toBeHidden()
+    await expect(page.getByRole('navigation', { name: 'Seções' })).toBeHidden()
+    await expect(page.getByRole('group', { name: 'Filtro por período' })).toBeHidden()
+    await expect(page.getByRole('group', { name: 'Atalhos de período' })).toBeHidden()
+    await expect(page.getByRole('button')).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Totais do período escolhido' })).toBeVisible()
+    await expect(page.getByRole('table')).toBeVisible()
+    await expect(linhasDoHistorico(page)).toHaveCount(2)
+    for (const celula of await page.locator('table .acao').all()) {
+      await expect(celula).toBeHidden()
+    }
+
+    await terminarImpressao(page)
+    await expect(page.locator('body')).not.toHaveAttribute('data-imprimir')
+    await expect(page.locator('header.cabecalho')).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Filtro por período' })).toBeVisible()
+    await expect(historico.getByRole('button', { name: 'Imprimir' })).toBeEnabled()
+    await expect(page.getByRole('table').getByRole('button', { name: 'Ver detalhes' })).toHaveCount(
+      2
+    )
+    await expect(page.getByLabel('De', { exact: true })).toHaveValue('2026-03-10')
+  })
+
+  test('imprime só o detalhe, com a estornada identificada por texto', async ({ page }) => {
+    await registrarImpressoes(page)
+    await prepararApi(page, massaDaExportacao())
+    await abrirHistoricoCarregado(page)
+    const janela = await abrirDetalheDa(page, '11/03/2026')
+    await expect(janela.getByRole('heading', { name: 'Vendas de 11/03/2026' })).toBeVisible()
+
+    await janela.getByRole('button', { name: 'Imprimir' }).click()
+
+    expect(await impressoes(page)).toEqual(['detalhe'])
+    await page.emulateMedia({ media: 'print' })
+    expect(await fundoDoBody(page)).toEqual({ cor: 'rgb(255, 255, 255)', imagem: 'none' })
+    await expect(page.locator('header.cabecalho')).toBeHidden()
+    await expect(page.getByRole('region', { name: /^Totais/ })).toBeHidden()
+    await expect(page.locator('table.tabela')).toBeHidden()
+    await expect(page.locator('.historico-topo')).toBeHidden()
+    await expect(page.locator('button:visible')).toHaveCount(0)
+    await expect(janela).toBeVisible()
+    await expect(janela.getByRole('heading', { name: 'Vendas de 11/03/2026' })).toBeVisible()
+    await expect(janela.locator('.etiqueta.estorno', { hasText: 'Estornada' })).toBeVisible()
+    await expect(janela.getByText('Estornada em 11/03/2026 às 14:25')).toBeVisible()
+
+    await terminarImpressao(page)
+    await expect(page.locator('body')).not.toHaveAttribute('data-imprimir')
+    await expect(janela.getByRole('button', { name: 'Imprimir' })).toBeVisible()
+    await expect(janela.getByRole('button', { name: 'Voltar ao histórico' })).toBeVisible()
+  })
+
+  test('Imprimir fica indisponível no período sem dias encerrados', async ({ page }) => {
+    await registrarImpressoes(page)
+    await prepararApi(page, massaDaExportacao())
+    await abrirHistoricoCarregado(page)
+    await filtrar(page, '2027-01-01', '2027-01-31')
+    await expect(page.getByText('Não há dias encerrados no período escolhido.')).toBeVisible()
+
+    const botao = page.getByRole('button', { name: 'Imprimir' })
+    await expect(botao).toBeDisabled()
+    await botao.click({ force: true })
+    expect(await impressoes(page)).toEqual([])
+  })
+}

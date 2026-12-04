@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { STATUS_RECUSA_DETALHE, TEXTOS_DETALHE, VALORES_DETALHE } from '../constants/detalhe.js'
+import { MODOS_IMPRESSAO, TEXTOS_EXPORTACAO } from '../constants/exportacao.js'
 import { horaDoRegistro } from '../constants/movimentacoes.js'
 import { obterDetalhe } from '../services/detalheDiaService.js'
 import { baixarCsvDetalhe } from '../services/exportacaoService.js'
 import { formatarData, formatarHora, formatarMoedaTexto } from '../utils/formato.js'
+import { imprimir } from '../utils/impressao.js'
 import BotaoExportarCsv from './BotaoExportarCsv.jsx'
 import EtiquetaDiferenca from './EtiquetaDiferenca.jsx'
 import ListaMovimentos from './ListaMovimentos.jsx'
@@ -33,7 +35,8 @@ function textoDoValor(valor) {
  * Os valores chegam prontos do servidor e a tela só os formata.
  *
  * Com o detalhe carregado, `Exportar CSV` baixa o arquivo do dia exibido,
- * montado pelo servidor. Na carga, na falha e nas recusas, não aparece.
+ * montado pelo servidor, e `Imprimir` abre a impressão só do detalhe. Na
+ * carga, na falha e nas recusas, os dois não aparecem.
  */
 export default function DetalheFechamento({ diaId, onFechar }) {
   const [resposta, setResposta] = useState(null)
@@ -183,7 +186,7 @@ export default function DetalheFechamento({ diaId, onFechar }) {
           <ListaMovimentos lista={{ estado: detalhe.estado, itens: detalhe.movimentacoes ?? [] }} />
         )}
 
-        <div className="acoes">
+        <div className="acoes nao-imprimir">
           <button type="button" className="botao botao-contorno" onClick={() => onFechar?.()}>
             {TEXTOS_DETALHE.VOLTAR}
           </button>
@@ -193,6 +196,15 @@ export default function DetalheFechamento({ diaId, onFechar }) {
                 baixarCsvDetalhe(detalhe.diaId ?? diaId, { dataInicio: detalhe.dataInicio })
               }
             />
+          )}
+          {detalhe && (
+            <button
+              type="button"
+              className="botao botao-principal"
+              onClick={() => imprimir(MODOS_IMPRESSAO.DETALHE)}
+            >
+              {TEXTOS_EXPORTACAO.IMPRIMIR}
+            </button>
           )}
           {atual.fase === 'falha' && (
             <button
