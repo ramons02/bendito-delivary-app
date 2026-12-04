@@ -7,6 +7,12 @@ import LoginPage from '../../src/pages/LoginPage.jsx'
 import { buscarDiaAtual, listarEncerrados } from '../../src/services/diaService.js'
 import { confirmar } from '../../src/services/sessaoService.js'
 
+// A identidade da marca é lida junto com a sessão; aqui ela responde o padrão.
+vi.mock('../../src/services/marcaService.js', async () => {
+  const { MARCA_PADRAO } = await import('../../src/constants/marca.js')
+  return { ler: vi.fn(() => Promise.resolve(MARCA_PADRAO)), salvar: vi.fn(), restaurar: vi.fn() }
+})
+
 vi.mock('../../src/services/sessaoService.js', () => ({
   confirmar: vi.fn(),
   entrar: vi.fn(),

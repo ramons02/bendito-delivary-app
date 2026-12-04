@@ -26,19 +26,22 @@ describe('ConfiguracaoPage', () => {
     await screen.findByRole('table')
   })
 
-  it('mostra as seções Minha conta e Contas, nessa ordem, rotuladas pelo título de nível 3', async () => {
+  it('mostra as seções Minha conta, Contas e Identidade da marca, nessa ordem, rotuladas pelo título de nível 3', async () => {
     render(<ConfiguracaoPage usuario="admin" aoTrocarUsuario={vi.fn()} />)
     await screen.findByRole('table')
     const secoes = screen.getAllByRole('region')
     expect(secoes.map((s) => s.getAttribute('aria-labelledby'))).toEqual([
       'config-minha-conta',
       'config-contas',
+      'config-identidade',
     ])
     expect(screen.getByRole('region', { name: 'Minha conta' })).toBe(secoes[0])
     expect(screen.getByRole('region', { name: 'Contas' })).toBe(secoes[1])
+    expect(screen.getByRole('region', { name: 'Identidade da marca' })).toBe(secoes[2])
     expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
       'Minha conta',
       'Contas',
+      'Identidade da marca',
     ])
     expect(screen.getByText('Usuário atual: admin')).toBeInTheDocument()
     expect(listar).toHaveBeenCalledTimes(1)

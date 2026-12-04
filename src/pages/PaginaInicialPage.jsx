@@ -7,12 +7,14 @@ import {
   CANAIS,
   CATEGORIAS,
   CHAMADA_FINAL,
-  CONTATOS,
-  RODAPE,
   SECAO_CANAIS,
   TITULO_RECURSOS,
   TOPO,
+  nomeAcessivelDaMarca,
+  textoAcessoAoCaixa,
 } from '../constants/paginaInicial.js'
+import { useMarca } from '../contexts/MarcaContexto.jsx'
+import { contatosDaMarca, textoAlternativoLogo, urlLogo } from '../utils/marca.js'
 import '../styles/paginaInicial.css'
 
 /** Seção da âncora do endereço, quando é uma das seções da página. */
@@ -25,10 +27,14 @@ function secaoDaAncora() {
  * Página inicial de apresentação, sem dado do caixa e sem chamada ao servidor.
  * Os três acessos chamam `aoEntrar`. Ao ser mostrada, começa no topo; só com
  * `abrirNaAncora` verdadeiro (a primeira decisão da tela de entrada) ela vai
- * à seção `#recursos` ou `#canais` do endereço.
+ * à seção `#recursos` ou `#canais` do endereço. A logo, o nome, o lema e os
+ * contatos vêm da marca em uso; sem nenhum contato, a lista não aparece.
  */
 export default function PaginaInicialPage({ aoEntrar, abrirNaAncora = false }) {
   const raiz = useRef(null)
+  const { marca } = useMarca()
+  const logo = urlLogo(marca)
+  const contatos = contatosDaMarca(marca)
 
   useEffect(() => {
     const secao = abrirNaAncora ? secaoDaAncora() : null
@@ -46,9 +52,9 @@ export default function PaginaInicialPage({ aoEntrar, abrirNaAncora = false }) {
     <div className="ini" ref={raiz}>
       <header className="ini-topo">
         <div className="ini-miolo ini-topo-linha">
-          <a className="ini-marca" href="#inicio" aria-label={TOPO.marcaNomeAcessivel}>
-            <img src="/logo.jpeg" alt="" />
-            <span>{TOPO.marca}</span>
+          <a className="ini-marca" href="#inicio" aria-label={nomeAcessivelDaMarca(marca.nome)}>
+            <img src={logo} alt="" />
+            <span>{marca.nome}</span>
           </a>
           <nav className="ini-nav" aria-label={TOPO.navegacao}>
             <a href="#recursos">{TOPO.linkRecursos}</a>
@@ -64,7 +70,7 @@ export default function PaginaInicialPage({ aoEntrar, abrirNaAncora = false }) {
         <section className="ini-hero">
           <div className="ini-miolo ini-hero-grade">
             <div className="ini-hero-texto">
-              <p className="ini-lema">{APRESENTACAO.lema}</p>
+              <p className="ini-lema">{marca.lema}</p>
               <h1>
                 {APRESENTACAO.tituloAntes}
                 <span>{APRESENTACAO.tituloDestaque}</span>
@@ -72,14 +78,14 @@ export default function PaginaInicialPage({ aoEntrar, abrirNaAncora = false }) {
               </h1>
               <p className="ini-hero-sub">{APRESENTACAO.texto}</p>
               <div className="ini-busca">
-                <span className="ini-busca-texto">{APRESENTACAO.acesso}</span>
+                <span className="ini-busca-texto">{textoAcessoAoCaixa(marca.nome)}</span>
                 <button type="button" className="ini-botao" onClick={aoEntrar}>
                   {APRESENTACAO.entrar}
                 </button>
               </div>
             </div>
             <div className="ini-hero-imagem">
-              <img src="/logo.jpeg" alt={APRESENTACAO.logoAlt} />
+              <img src={logo} alt={textoAlternativoLogo(marca)} />
             </div>
           </div>
         </section>
@@ -148,17 +154,19 @@ export default function PaginaInicialPage({ aoEntrar, abrirNaAncora = false }) {
       <footer className="ini-rodape">
         <div className="ini-miolo ini-rodape-linha">
           <div className="ini-marca ini-marca-rodape">
-            <img src="/logo.jpeg" alt="" />
+            <img src={logo} alt="" />
             <div>
-              <strong>{RODAPE.marca}</strong>
-              <span>{RODAPE.lema}</span>
+              <strong>{marca.nome}</strong>
+              <span>{marca.lema}</span>
             </div>
           </div>
-          <div className="ini-contatos">
-            {CONTATOS.map((contato) => (
-              <span key={contato}>{contato}</span>
-            ))}
-          </div>
+          {contatos.length > 0 && (
+            <div className="ini-contatos">
+              {contatos.map((contato) => (
+                <span key={contato}>{contato}</span>
+              ))}
+            </div>
+          )}
         </div>
       </footer>
     </div>

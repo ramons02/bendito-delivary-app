@@ -47,7 +47,6 @@ export const TEXTOS_PEDIDO = {
 
 /** Textos da janela do pedido e do cupom. */
 export const TEXTOS_CUPOM = {
-  MARCA: 'Bendito Fogão',
   SUBTITULO: 'Marmitaria delivery',
   CANCELADO: 'Pedido cancelado',
   CLIENTE: 'Cliente:',
@@ -57,7 +56,6 @@ export const TEXTOS_CUPOM = {
   RECEBIDO: 'Recebido',
   TROCO: 'Troco',
   OBSERVACAO: 'Observação:',
-  LEMA: 'Feito no dia, feito com amor!',
   CARREGANDO: 'Carregando o pedido.',
   FALHA: 'Não foi possível carregar o pedido.',
   NAO_ENCONTRADO: 'Pedido não encontrado.',

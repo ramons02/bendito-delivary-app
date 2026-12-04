@@ -3,9 +3,12 @@ import {
   DESTAQUES_LOGIN,
   MENSAGENS_SESSAO,
   TEXTOS_LOGIN,
+  notaLogin,
   textoBloqueio,
 } from '../constants/sessao.js'
+import { useMarca } from '../contexts/MarcaContexto.jsx'
 import { entrar } from '../services/sessaoService.js'
+import { textoAlternativoLogo, urlLogo } from '../utils/marca.js'
 import '../styles/login.css'
 
 const icone = {
@@ -63,9 +66,10 @@ const OlhoFechado = () => (
  * No bloqueio do login, a contagem começa pelos segundos informados pelo
  * servidor e diminui de um em um segundo, sem usar o relógio do aparelho.
  * Até chegar a zero, `Entrar` fica indisponível e editar os campos não apaga
- * a mensagem do bloqueio.
+ * a mensagem do bloqueio. A logo, o lema e o nome da nota vêm da marca em uso.
  */
 export default function LoginPage({ aoEntrar, aoVoltar }) {
+  const { marca } = useMarca()
   const [usuario, setUsuario] = useState('')
   const [senha, setSenha] = useState('')
   const [mostrar, setMostrar] = useState(false)
@@ -127,8 +131,8 @@ export default function LoginPage({ aoEntrar, aoVoltar }) {
   return (
     <div className="login">
       <aside className="login-lado">
-        <img className="login-logo" src="/logo.jpeg" alt={TEXTOS_LOGIN.logoAlt} />
-        <p className="login-lema">{TEXTOS_LOGIN.lema}</p>
+        <img className="login-logo" src={urlLogo(marca)} alt={textoAlternativoLogo(marca)} />
+        <p className="login-lema">{marca.lema}</p>
         <p className="login-frase">{TEXTOS_LOGIN.frase}</p>
         <ul className="login-destaques">
           {DESTAQUES_LOGIN.map((destaque) => (
@@ -212,7 +216,7 @@ export default function LoginPage({ aoEntrar, aoVoltar }) {
           >
             {TEXTOS_LOGIN.entrar}
           </button>
-          <p className="login-nota">{TEXTOS_LOGIN.nota}</p>
+          <p className="login-nota">{notaLogin(marca.nome)}</p>
         </form>
       </section>
     </div>

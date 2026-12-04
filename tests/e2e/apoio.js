@@ -2,6 +2,7 @@ import { expect } from '@playwright/test'
 import { exportacaoDetalheSimulada, exportacaoListaSimulada } from './apoio/exportacao.js'
 import { atenderCardapio, criarEstadoCardapio } from './apoio/cardapio.js'
 import { atenderContas, criarEstadoContas } from './apoio/contas.js'
+import { atenderMarca, criarEstadoMarca } from './apoio/marca.js'
 import {
   atenderCancelamento,
   atenderItensVendidos,
@@ -140,6 +141,10 @@ function recebimentoEmDinheiro(corpo) {
  * `contas`; cada pedido fica em `estado.contas.pedidos`, e `responderContas`
  * simula recusas, falhas e atrasos. A senha atual errada conta na mesma
  * contagem de tentativas da sessão.
+ * A identidade da marca é simulada pelo contrato da marca, antes da
+ * conferência da sessão, porque a leitura e a logo respondem sem sessão:
+ * `marca` semeia a identidade gravada (o padrão sem ela), cada pedido fica em
+ * `estado.marca.pedidos`, e `responderMarca` simula recusas, falhas e atrasos.
  */
 export async function prepararApi(
   page,
@@ -172,12 +177,15 @@ export async function prepararApi(
     responderItensVendidos,
     contas = [],
     responderContas,
+    marca,
+    responderMarca,
   } = {}
 ) {
   const estado = {
     sessao: criarEstadoSessao({ sessaoAtiva, segundosRestantes }),
     cardapio: criarEstadoCardapio(itensCardapio),
     contas: criarEstadoContas(contas),
+    marca: criarEstadoMarca(marca),
     dia,
     encerrados,
     tentativas: [],
@@ -209,6 +217,9 @@ export async function prepararApi(
     const requisicao = rota.request()
     const metodo = requisicao.method()
     const caminho = new URL(requisicao.url()).pathname
+
+    // A identidade da marca é lida sem sessão; salvar e restaurar conferem a sessão na simulação.
+    if (await atenderMarca(rota, estado, responderMarca)) return undefined
 
     // HU-013: a sessão é conferida antes de tudo, e sem ela toda rota do caixa responde 401.
     if (await atenderSessao(rota, estado, responderSessao)) return undefined

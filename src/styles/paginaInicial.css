@@ -278,7 +278,7 @@
 }
 
 .ini-banner.laranja {
-  background: linear-gradient(135deg, #f58a1f, #e06a0a);
+  background: linear-gradient(135deg, var(--laranja), var(--laranja-escuro));
   color: #1a0e05;
 }
 

@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Cabecalho from './components/Cabecalho.jsx'
 import TelaEspera from './components/TelaEspera.jsx'
+import { MARCA_PADRAO } from './constants/marca.js'
+import { MarcaContexto } from './contexts/MarcaContexto.jsx'
 import { MENSAGENS_SESSAO } from './constants/sessao.js'
 import CardapioPage from './pages/CardapioPage.jsx'
 import ConfiguracaoPage from './pages/ConfiguracaoPage.jsx'
@@ -10,7 +12,9 @@ import LoginPage from './pages/LoginPage.jsx'
 import PaginaInicialPage from './pages/PaginaInicialPage.jsx'
 import PedidosPage from './pages/PedidosPage.jsx'
 import { registrarAvisoSessaoPerdida } from './services/http.js'
+import { ler as lerMarca } from './services/marcaService.js'
 import { confirmar, sair as sairDoServidor } from './services/sessaoService.js'
+import { aplicarCor, lerMarcaComPrazo } from './utils/marca.js'
 import { conferirSessaoComPrazo, decidirTelaDeEntrada } from './utils/telaDeEntrada.js'
 import './styles/login.css'
 
@@ -23,6 +27,11 @@ const MAIOR_ESPERA_MS = 2 ** 31 - 1
  * dado do caixa é pedido fora de `sistema`. Em `sistema`, um `401` de qualquer
  * pedido do caixa, o fim do tempo da sessão e a página restaurada da memória
  * sem sessão levam à página inicial, descartando os dados do caixa.
+ *
+ * A identidade da marca é lida junto com a confirmação da sessão, com o mesmo
+ * prazo, e a tela de espera só sai quando as duas terminam; na falha ou no
+ * prazo vencido vale o padrão. A identidade é fornecida pelo `MarcaContexto`,
+ * e a cor e o título da aba acompanham cada mudança dela.
  */
 export default function App() {
   const [tela, setTela] = useState('confirmando')
@@ -31,6 +40,7 @@ export default function App() {
   const [aba, setAba] = useState('caixa')
   const [saindo, setSaindo] = useState(false)
   const [falhaSair, setFalhaSair] = useState('')
+  const [marca, setMarca] = useState(MARCA_PADRAO)
   const telaAtual = useRef('confirmando')
   const conferiuAoAbrir = useRef(false)
 
@@ -62,16 +72,27 @@ export default function App() {
   useEffect(() => {
     if (conferiuAoAbrir.current) return
     conferiuAoAbrir.current = true
-    conferirSessaoComPrazo(confirmar).then((resultado) => {
-      if (telaAtual.current !== 'confirmando') return
-      if (decidirTelaDeEntrada(resultado) === 'sistema') {
-        abrirSistema(resultado)
-      } else {
-        setAbrirNaAncora(true)
-        mudarTela('inicio')
+    Promise.all([conferirSessaoComPrazo(confirmar), lerMarcaComPrazo(lerMarca)]).then(
+      ([resultado, lida]) => {
+        setMarca(lida)
+        if (telaAtual.current !== 'confirmando') return
+        if (decidirTelaDeEntrada(resultado) === 'sistema') {
+          abrirSistema(resultado)
+        } else {
+          setAbrirNaAncora(true)
+          mudarTela('inicio')
+        }
       }
-    })
+    )
   }, [abrirSistema, mudarTela])
+
+  // A cor de ação e o título da aba seguem a identidade em uso.
+  useEffect(() => {
+    aplicarCor(marca.cor)
+    document.title = `${marca.nome} Caixa`
+  }, [marca])
+
+  const contextoMarca = useMemo(() => ({ marca, aoMudarMarca: setMarca }), [marca])
 
   // Sessão perdida: qualquer 401 do caixa leva à página inicial.
   useEffect(() => {
@@ -140,29 +161,32 @@ export default function App() {
     }
   }
 
-  if (tela === 'confirmando') return <TelaEspera />
-  if (tela === 'inicio') {
-    return <PaginaInicialPage aoEntrar={irParaLogin} abrirNaAncora={abrirNaAncora} />
-  }
-  if (tela === 'login') return <LoginPage aoEntrar={abrirSistema} aoVoltar={voltarAoInicio} />
+  return <MarcaContexto.Provider value={contextoMarca}>{conteudo()}</MarcaContexto.Provider>
 
-  return (
-    <div className="app">
-      <Cabecalho aba={aba} onAba={setAba} onSair={sair} saindo={saindo} />
-      {falhaSair && (
-        <p className="sair-falha" role="alert">
-          {falhaSair}
-        </p>
-      )}
-      <main className="app-main">
-        {aba === 'caixa' && <DiaPage />}
-        {aba === 'pedidos' && <PedidosPage />}
-        {aba === 'cardapio' && <CardapioPage />}
-        {aba === 'historico' && <HistoricoPage />}
-        {aba === 'configuracao' && (
-          <ConfiguracaoPage usuario={sessao?.usuario} aoTrocarUsuario={aoTrocarUsuario} />
+  function conteudo() {
+    if (tela === 'confirmando') return <TelaEspera />
+    if (tela === 'inicio') {
+      return <PaginaInicialPage aoEntrar={irParaLogin} abrirNaAncora={abrirNaAncora} />
+    }
+    if (tela === 'login') return <LoginPage aoEntrar={abrirSistema} aoVoltar={voltarAoInicio} />
+    return (
+      <div className="app">
+        <Cabecalho aba={aba} onAba={setAba} onSair={sair} saindo={saindo} />
+        {falhaSair && (
+          <p className="sair-falha" role="alert">
+            {falhaSair}
+          </p>
         )}
-      </main>
-    </div>
-  )
+        <main className="app-main">
+          {aba === 'caixa' && <DiaPage />}
+          {aba === 'pedidos' && <PedidosPage />}
+          {aba === 'cardapio' && <CardapioPage />}
+          {aba === 'historico' && <HistoricoPage />}
+          {aba === 'configuracao' && (
+            <ConfiguracaoPage usuario={sessao?.usuario} aoTrocarUsuario={aoTrocarUsuario} />
+          )}
+        </main>
+      </div>
+    )
+  }
 }

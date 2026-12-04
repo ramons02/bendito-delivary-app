@@ -40,8 +40,6 @@ export const TEXTOS_CARDAPIO_PARA_ENVIAR = {
   TITULO: 'Cardápio para enviar',
   AJUDA:
     'Lista só os itens ativos, com preço, pronta para colar na conversa ou no status do WhatsApp.',
-  CABECALHO: 'Cardápio do Bendito Fogão',
-  LEMA: 'Feito no dia, feito com amor!',
   ABRIR_NO_WHATSAPP: 'Abrir no WhatsApp',
   COPIAR: 'Copiar cardápio',
 }
@@ -51,3 +49,6 @@ export const CAMPOS_ITEM = ['nome', 'preco']
 
 export const TAMANHO_MAXIMO_NOME = 60
 export const PRECO_MAXIMO = 99999.99
+
+/** Título do cardápio para enviar, com o nome da marca. */
+export const cabecalhoCardapio = (nome) => `Cardápio do ${nome}`

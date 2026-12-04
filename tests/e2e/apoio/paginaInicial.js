@@ -16,12 +16,19 @@ export async function conferirRedacao(page) {
   expect(texto).not.toMatch(CODIGO_DE_HISTORIA)
 }
 
-/** Registra os pedidos à API feitos pela página, na ordem. */
+const LEITURA_DA_MARCA = /^\/api\/v1\/marca(\/logo)?$/
+
+/**
+ * Registra os pedidos à API feitos pela página, na ordem. A leitura da
+ * identidade da marca e a logo ficam de fora: são abertas sem sessão, não
+ * trazem dado do caixa e são conferidas nos testes da marca.
+ */
 export function registrarPedidos(page) {
   const pedidos = []
   page.on('request', (pedido) => {
     const endereco = new URL(pedido.url())
-    if (endereco.pathname.startsWith('/api/')) {
+    const leituraDaMarca = pedido.method() === 'GET' && LEITURA_DA_MARCA.test(endereco.pathname)
+    if (endereco.pathname.startsWith('/api/') && !leituraDaMarca) {
       pedidos.push(`${pedido.method()} ${endereco.pathname}`)
     }
   })

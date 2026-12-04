@@ -8,8 +8,6 @@ export const PRAZO_CONFERENCIA_SESSAO_MS = 10000
 export const TEXTO_CARREGANDO = 'Carregando'
 
 export const TOPO = {
-  marca: 'Bendito Fogão',
-  marcaNomeAcessivel: 'Bendito Fogão, início',
   navegacao: 'Seções da página',
   linkRecursos: 'O que você controla',
   linkCanais: 'Canais',
@@ -17,16 +15,19 @@ export const TOPO = {
 }
 
 export const APRESENTACAO = {
-  lema: 'Feito no dia, feito com amor!',
   tituloAntes: 'Seu caixa de delivery, ',
   tituloDestaque: 'simples',
   tituloDepois: ' como pedir uma marmita.',
   texto:
     'Vendas, saídas, troco e fechamento do dia em um só lugar, pensado para o balcão e para o celular.',
-  acesso: 'Acesse o caixa do Bendito Fogão',
   entrar: 'Entrar',
-  logoAlt: 'Bendito Fogão Marmitaria Delivery',
 }
+
+/** Nome acessível da marca no topo, com o nome da marca. */
+export const nomeAcessivelDaMarca = (nome) => `${nome}, início`
+
+/** Chamada de acesso da apresentação, com o nome da marca. */
+export const textoAcessoAoCaixa = (nome) => `Acesse o caixa do ${nome}`
 
 export const TITULO_RECURSOS = 'O que você controla'
 
@@ -72,16 +73,5 @@ export const CHAMADA_FINAL = {
   texto: 'Entre e comece a lançar as vendas do dia.',
   botao: 'Entrar no sistema',
 }
-
-export const RODAPE = {
-  marca: 'Bendito Fogão',
-  lema: 'Feito no dia, feito com amor!',
-}
-
-export const CONTATOS = [
-  'WhatsApp 62 99400-7655',
-  'WhatsApp 62 99323-9352',
-  '@benditofogaocaseiro2026',
-]
 
 export const ANCORAS_DE_SECAO = ['recursos', 'canais']
