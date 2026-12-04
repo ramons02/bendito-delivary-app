@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { abrirTelaDoDia, confirmarVenda, criarDia, prepararApi, preencherVenda } from '../apoio.js'
 import { contarCaixa, fecharCaixa } from '../apoio/fechamento.js'
+import { testesFechamentoComPedido } from './pedido.js'
 
 const DESATUALIZADA =
   'Os lançamentos do dia mudaram depois da conferência. Confira o caixa de novo.'
@@ -401,6 +402,8 @@ export function testesSemLancamentosFechamento() {
 
     await expect(botao).toBeEnabled()
     await expect(page.getByText('Não há lançamentos para fechar.')).toHaveCount(0)
-    // O passo da aba de pedidos entra quando a HU-015 existir.
   })
+
+  // Passo 4: o pedido registrado na aba Pedidos (HU-015) também libera o fechamento.
+  testesFechamentoComPedido()
 }
