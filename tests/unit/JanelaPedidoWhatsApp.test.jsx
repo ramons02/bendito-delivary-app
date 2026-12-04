@@ -123,6 +123,7 @@ describe('seção WhatsApp na JanelaPedido', () => {
       opcaoRecebido(),
       screen.getByRole('link', { name: 'Abrir no WhatsApp' }),
       botao('Copiar mensagem'),
+      botao('Copiar comanda em texto'),
       botao('Fechar'),
       botao('Imprimir cupom e comanda'),
       botao('Imprimir'),

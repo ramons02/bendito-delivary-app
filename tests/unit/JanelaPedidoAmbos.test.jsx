@@ -52,7 +52,7 @@ describe('Imprimir cupom e comanda na JanelaPedido', () => {
       within(screen.getByRole('dialog'))
         .getAllByRole('button')
         .map((elemento) => elemento.textContent)
-    ).toEqual(['Copiar mensagem', 'Fechar', AMBOS, 'Imprimir'])
+    ).toEqual(['Copiar mensagem', 'Copiar comanda em texto', 'Fechar', AMBOS, 'Imprimir'])
   })
 
   it.each([
