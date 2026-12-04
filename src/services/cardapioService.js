@@ -22,3 +22,14 @@ function corpoDoItem({ nome, preco }) {
 export function criar(item) {
   return requisitar(CAMINHO, { metodo: 'POST', corpo: corpoDoItem(item) })
 }
+
+/**
+ * Altera o nome e o preço do item, com o preço convertido como no cadastro, e
+ * devolve o item gravado. A situação não muda.
+ */
+export function atualizar(id, item) {
+  return requisitar(`${CAMINHO}/${encodeURIComponent(String(id))}`, {
+    metodo: 'PUT',
+    corpo: corpoDoItem(item),
+  })
+}

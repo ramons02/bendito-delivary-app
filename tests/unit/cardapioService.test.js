@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ErroApi } from '../../src/services/api.js'
-import { criar, listar } from '../../src/services/cardapioService.js'
+import { atualizar, criar, listar } from '../../src/services/cardapioService.js'
 
 function resposta(corpo, { ok = true, status = 200 } = {}) {
   return {
@@ -139,4 +139,38 @@ describe('cardapioService.criar', () => {
   })
 
   testesDeRejeicao(() => criar({ nome: 'Marmita grande', preco: '28,00' }))
+})
+
+describe('cardapioService.atualizar', () => {
+  it('envia o PUT no caminho do item com o preço convertido e devolve o item gravado', async () => {
+    const gravado = { ...ITEM, nome: 'Suco de cupuaçu', preco: '9.50' }
+    fetch.mockResolvedValue(resposta(gravado))
+
+    const item = await atualizar(7, { nome: ' Suco de cupuaçu ', preco: '9,50' })
+
+    expect(item).toEqual(gravado)
+    const [endereco, opcoes] = fetch.mock.calls[0]
+    expect(endereco).toBe('/api/v1/itens-cardapio/7')
+    expect(opcoes.method).toBe('PUT')
+    expect(opcoes.credentials).toBe('include')
+    expect(JSON.parse(opcoes.body)).toEqual({ nome: 'Suco de cupuaçu', preco: '9.50' })
+  })
+
+  it('não envia a situação do item', async () => {
+    fetch.mockResolvedValue(resposta(ITEM))
+
+    await atualizar(7, { nome: 'Marmita G', preco: '30', ativo: false })
+
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ nome: 'Marmita G', preco: '30' })
+  })
+
+  it('codifica o identificador no caminho', async () => {
+    fetch.mockResolvedValue(resposta(ITEM))
+
+    await atualizar('7 a', { nome: 'Marmita G', preco: '30' })
+
+    expect(fetch.mock.calls[0][0]).toBe('/api/v1/itens-cardapio/7%20a')
+  })
+
+  testesDeRejeicao(() => atualizar(7, { nome: 'Marmita grande', preco: '28,00' }))
 })
