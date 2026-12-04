@@ -1690,3 +1690,39 @@ input {
     justify-content: flex-start;
   }
 }
+
+/* Itens vendidos, igual ao protótipo: a tabela cabe na largura do celular. */
+.titulo-espaco {
+  margin-top: 22px;
+}
+
+.tabela-itens {
+  min-width: 0;
+}
+
+.tabela-itens td:first-child {
+  overflow-wrap: anywhere;
+}
+
+.tabela-itens tfoot th {
+  border-top: 2px solid var(--contorno);
+  border-bottom: 0;
+  color: var(--creme);
+  font-size: 0.95rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.pedidos-detalhe .pedido-linha {
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+}
+
+.detalhe-caixa .detalhe-secao {
+  margin-top: 22px;
+}
+
+@media (max-width: 960px) {
+  .pedidos-detalhe .pedido-linha {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}

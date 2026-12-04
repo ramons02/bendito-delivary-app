@@ -1,7 +1,14 @@
 import { expect } from '@playwright/test'
 import { exportacaoDetalheSimulada, exportacaoListaSimulada } from './apoio/exportacao.js'
 import { atenderCardapio, criarEstadoCardapio } from './apoio/cardapio.js'
-import { atenderCancelamento, atenderLeituraPedido, atenderPedido } from './apoio/pedido.js'
+import {
+  atenderCancelamento,
+  atenderItensVendidos,
+  atenderLeituraPedido,
+  atenderPedido,
+  pedidosDoDetalhe,
+  relacaoItensVendidos,
+} from './apoio/pedido.js'
 import { atenderSessao, criarEstadoSessao, recusaSemSessao } from './apoio/sessao.js'
 
 /**
@@ -123,6 +130,10 @@ function recebimentoEmDinheiro(corpo) {
  * estornada na listagem; cada lista fica em `listasPedidos` e cada
  * cancelamento em `cancelamentos`, e `responderListaPedidos` e
  * `responderCancelamento` simulam recusas, falhas e atrasos.
+ * A relação de itens vendidos (HU-018) é simulada pelo contrato dela, a partir
+ * dos pedidos gravados e do estorno da venda ligada; cada leitura fica em
+ * `leiturasItensVendidos`, e `responderItensVendidos` simula falhas e atrasos.
+ * O detalhe do dia encerrado traz a mesma relação e os pedidos do dia.
  */
 export async function prepararApi(
   page,
@@ -152,6 +163,7 @@ export async function prepararApi(
     responderLeituraPedido,
     responderListaPedidos,
     responderCancelamento,
+    responderItensVendidos,
   } = {}
 ) {
   const estado = {
@@ -179,6 +191,7 @@ export async function prepararApi(
     leiturasPedido: [],
     listasPedidos: [],
     cancelamentos: [],
+    leiturasItensVendidos: [],
     // Relógio da simulação: cada lançamento registrado recebe o minuto seguinte.
     registros: 0,
   }
@@ -206,6 +219,7 @@ export async function prepararApi(
     }
     if (await atenderCancelamento(rota, estado, responderCancelamento)) return undefined
     if (await atenderLeituraPedido(rota, estado, responderLeituraPedido)) return undefined
+    if (await atenderItensVendidos(rota, estado, responderItensVendidos)) return undefined
 
     if (metodo === 'GET' && caminho === '/api/v1/dias/atual') {
       estado.leiturasDoDia += 1
@@ -432,7 +446,9 @@ function recusaApi(mensagem, status) {
  * contrato: formato do identificador e existência do dia (404), dia encerrado
  * (422). O resumo e as movimentações são os mesmos das rotas do resumo e da
  * listagem, e os valores do fechamento são os gravados no encerramento, todos
- * nulos no dia sem conferência. Sem pedidos, as listas vêm vazias.
+ * nulos no dia sem conferência. Os itens vendidos são a mesma relação da rota
+ * da HU-018 e os pedidos são os do dia, com o cancelado lido da venda ligada;
+ * sem pedidos, as listas vêm vazias.
  */
 export function detalheSimulado(estado, diaIdTexto) {
   const diaId = idDaRota(diaIdTexto)
@@ -443,6 +459,7 @@ export function detalheSimulado(estado, diaIdTexto) {
   }
   const resumo = JSON.parse(resumoSimulado(estado, diaId).body)
   const { itens } = JSON.parse(listagemSimulada(estado, diaId).body)
+  const relacao = relacaoItensVendidos(estado, diaId)
   const conferido = registro.valorContado !== undefined && registro.valorContado !== null
   return json({
     diaId,
@@ -459,9 +476,9 @@ export function detalheSimulado(estado, diaIdTexto) {
       situacao: conferido ? registro.situacao : null,
     },
     movimentacoes: itens,
-    itensVendidos: [],
-    itensVendidosTotal: { quantidade: 0, valor: '0.00' },
-    pedidos: [],
+    itensVendidos: relacao.itens,
+    itensVendidosTotal: relacao.total,
+    pedidos: pedidosDoDetalhe(estado, diaId),
   })
 }
 

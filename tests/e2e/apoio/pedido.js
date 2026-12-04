@@ -471,6 +471,110 @@ export async function atenderCancelamento(rota, estado, responderCancelamento) {
   return true
 }
 
+/** Comparação dos nomes sem diferenciar maiúsculas nem acentos, como o `Collator` da API. */
+const COMPARAR_NOMES = new Intl.Collator('pt-BR', { sensitivity: 'base' }).compare
+
+/**
+ * Relação de itens vendidos do dia (HU-018), pelo contrato
+ * `api-itens-vendidos.md`: soma por nome gravado a quantidade e o subtotal dos
+ * itens dos pedidos do dia cuja venda ligada não está estornada; vendas sem
+ * pedido ficam fora. Ordem pela quantidade decrescente, depois pelo nome sem
+ * diferenciar maiúsculas nem acentos e, por fim, pelo código do texto. O
+ * total é a soma das linhas. Devolve `{ itens, total }`, sem conferir o dia.
+ */
+export function relacaoItensVendidos(estado, diaId) {
+  const porNome = new Map()
+  for (const pedido of estado.pedidos) {
+    if (pedido.diaId !== diaId || comSituacao(estado, pedido).cancelado) continue
+    for (const item of pedido.itens) {
+      const atual = porNome.get(item.nome) ?? { quantidade: 0, centavos: 0 }
+      atual.quantidade += item.quantidade
+      atual.centavos += centavosDoTexto(item.subtotal)
+      porNome.set(item.nome, atual)
+    }
+  }
+  const linhas = [...porNome.entries()].sort(
+    ([nomeA, a], [nomeB, b]) =>
+      b.quantidade - a.quantidade ||
+      COMPARAR_NOMES(nomeA, nomeB) ||
+      (nomeA < nomeB ? -1 : nomeA > nomeB ? 1 : 0)
+  )
+  const itens = linhas.map(([nome, linha]) => ({
+    nome,
+    quantidade: linha.quantidade,
+    valor: deCentavos(linha.centavos),
+  }))
+  const quantidade = linhas.reduce((soma, [, linha]) => soma + linha.quantidade, 0)
+  const centavos = linhas.reduce((soma, [, linha]) => soma + linha.centavos, 0)
+  return { itens, total: { quantidade, valor: deCentavos(centavos) } }
+}
+
+/**
+ * Rota da relação (HU-018): dia com formato válido e existente, senão
+ * `Dia não encontrado.`; vale para o dia em andamento e para o encerrado.
+ */
+export function itensVendidosSimulados(estado, diaIdTexto) {
+  const diaId = idValido(decodeURIComponent(diaIdTexto))
+  const existe = [estado.dia, ...estado.encerrados].some((dia) => Number(dia.id) === diaId)
+  if (diaId === null || !existe) return recusaApi(M.DIA_NAO_ENCONTRADO, 404)
+  return json({ diaId, ...relacaoItensVendidos(estado, diaId) }, 200)
+}
+
+/**
+ * Pedidos do dia no formato do detalhe do dia encerrado (HU-010): do mais
+ * recente para o mais antigo e, no mesmo instante, pelo número maior, com a
+ * quantidade de itens somada e o cancelado lido da venda ligada.
+ */
+export function pedidosDoDetalhe(estado, diaId) {
+  return estado.pedidos
+    .filter((pedido) => pedido.diaId === diaId)
+    .map((pedido) => comSituacao(estado, pedido))
+    .sort((a, b) => b.registradoEm.localeCompare(a.registradoEm) || b.numero - a.numero)
+    .map((pedido) => ({
+      id: pedido.id,
+      numero: pedido.numero,
+      registradoEm: pedido.registradoEm,
+      cliente: pedido.cliente,
+      quantidadeItens: pedido.itens.reduce((soma, item) => soma + item.quantidade, 0),
+      formaPagamento: pedido.formaPagamento,
+      total: pedido.total,
+      cancelado: pedido.cancelado,
+    }))
+}
+
+/**
+ * Atende a rota da relação de itens vendidos: só o `GET` existe, e os demais
+ * métodos são recusados sem efeito. Cada leitura fica em
+ * `leiturasItensVendidos`, e `responderItensVendidos` deixa o teste responder
+ * antes, para simular falhas e atrasos. Devolve `true` quando a rota era a da
+ * relação.
+ */
+export async function atenderItensVendidos(rota, estado, responderItensVendidos) {
+  const requisicao = rota.request()
+  const caminho = new URL(requisicao.url()).pathname
+  const encontrado = /^\/api\/v1\/dias\/([^/]+)\/itens-vendidos$/.exec(caminho)
+  if (!encontrado) return false
+  if (requisicao.method() !== 'GET') {
+    await rota.fulfill({
+      ...recusaApi('Método não permitido neste endereço.', 405),
+      headers: { Allow: 'GET' },
+    })
+    return true
+  }
+  const leitura = { diaId: encontrado[1] }
+  estado.leiturasItensVendidos.push(leitura)
+  if (responderItensVendidos) {
+    const resposta = await responderItensVendidos({ leitura, estado, rota })
+    if (resposta === 'abortada') return true
+    if (resposta) {
+      await rota.fulfill(resposta)
+      return true
+    }
+  }
+  await rota.fulfill(itensVendidosSimulados(estado, encontrado[1]))
+  return true
+}
+
 /** Cardápio do guia rápido da HU-015, com um item inativo. */
 export function cardapioDoGuia() {
   return [

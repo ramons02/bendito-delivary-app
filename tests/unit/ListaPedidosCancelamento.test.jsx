@@ -26,10 +26,14 @@ import {
   nomesDoPedido,
   pedidosDoGuia,
   recusaApi,
+  relacaoVazia,
 } from './apoioPedido.js'
+import { obter as obterItensVendidos } from '../../src/services/itensVendidosService.js'
 
 vi.mock('../../src/services/cardapioService.js', () => ({ listar: vi.fn() }))
 vi.mock('../../src/services/diaService.js', () => ({ buscarDiaAtual: vi.fn() }))
+// A seção de itens vendidos da aba pede a relação; aqui ela vem vazia.
+vi.mock('../../src/services/itensVendidosService.js', () => ({ obter: vi.fn() }))
 vi.mock('../../src/services/pedidoService.js', () => ({
   registrarPedido: vi.fn(),
   buscarPedido: vi.fn(),
@@ -61,7 +65,7 @@ describe('ListaPedidos, confirmação na linha', () => {
     await usuario.click(botaoNa(2, 'Cancelar pedido'))
 
     expect(botaoNa(2, 'Confirmar cancelamento')).toBeInTheDocument()
-    expect(botaoNa(2, 'Voltar')).toHaveFocus()
+    await waitFor(() => expect(botaoNa(2, 'Voltar')).toHaveFocus())
     expect(semBotaoNa(2, 'Cancelar pedido')).toBeNull()
     expect(onCancelar).not.toHaveBeenCalled()
     expect(onLimparAviso).toHaveBeenCalledTimes(1)
@@ -88,7 +92,7 @@ describe('ListaPedidos, confirmação na linha', () => {
     await usuario.click(botaoNa(3, 'Voltar'))
 
     expect(screen.queryByRole('button', { name: 'Confirmar cancelamento' })).toBeNull()
-    expect(botaoNa(3, 'Cancelar pedido')).toHaveFocus()
+    await waitFor(() => expect(botaoNa(3, 'Cancelar pedido')).toHaveFocus())
     expect(onCancelar).not.toHaveBeenCalled()
   })
 
@@ -122,7 +126,7 @@ describe('ListaPedidos, confirmação na linha', () => {
     expect(aoCancelarPedido).toHaveBeenCalledTimes(1)
     expect(aoCancelarPedido).toHaveBeenCalledWith(cancelado(bruno))
     expect(screen.queryByRole('button', { name: 'Confirmar cancelamento' })).toBeNull()
-    expect(botaoNa(2, 'Reimprimir')).toHaveFocus()
+    await waitFor(() => expect(botaoNa(2, 'Reimprimir')).toHaveFocus())
 
     // A página troca a linha pelo pedido devolvido: só Reimprimir, na mesma posição.
     const [carla, , ana] = pedidosDoGuia()
@@ -142,7 +146,7 @@ describe('ListaPedidos, confirmação na linha', () => {
         .getAllByRole('button')
         .map((b) => b.textContent)
     ).toEqual(['Reimprimir'])
-    expect(botaoNa(2, 'Reimprimir')).toHaveFocus()
+    await waitFor(() => expect(botaoNa(2, 'Reimprimir')).toHaveFocus())
   })
 
   it('com fechar fecha a confirmação sem chamar aoCancelarPedido', async () => {
@@ -206,6 +210,7 @@ function ComAbas() {
 describe('PedidosPage, cancelamento', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    obterItensVendidos.mockResolvedValue(relacaoVazia())
     listarCardapio.mockResolvedValue(CARDAPIO)
     buscarDiaAtual.mockResolvedValue(dia())
     listarPedidos.mockResolvedValue(listaDoDia())
@@ -235,12 +240,12 @@ describe('PedidosPage, cancelamento', () => {
     expect(cancelarPedido).toHaveBeenCalledWith(17, 313)
     expect(within(linhaDaLista(2)).getByText('Cancelado')).toBeInTheDocument()
     expect(semBotaoNa(2, 'Cancelar pedido')).toBeNull()
-    expect(botaoNa(2, 'Reimprimir')).toHaveFocus()
+    await waitFor(() => expect(botaoNa(2, 'Reimprimir')).toHaveFocus())
     expect(listarPedidos).toHaveBeenCalledTimes(2)
 
     await act(async () => novaLista.resolver(listaDoDia([carla, cancelado(bruno), ana])))
     expect(within(linhaDaLista(2)).getByText('Cancelado')).toBeInTheDocument()
-    expect(botaoNa(2, 'Reimprimir')).toHaveFocus()
+    await waitFor(() => expect(botaoNa(2, 'Reimprimir')).toHaveFocus())
   })
 
   it('no sucesso com a nova lista falhando a linha continua cancelada, com o aviso', async () => {
@@ -326,7 +331,7 @@ describe('PedidosPage, cancelamento', () => {
     const confirmar = botaoNa(2, 'Confirmar cancelamento')
     await usuario.click(confirmar)
     await screen.findByText(MENSAGENS_LISTA.FALHA_CANCELAMENTO)
-    expect(confirmar).toHaveFocus()
+    await waitFor(() => expect(confirmar).toHaveFocus())
 
     await usuario.click(botaoNa(1, 'Cancelar pedido'))
 

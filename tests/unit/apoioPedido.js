@@ -288,3 +288,10 @@ export const MENSAGENS_LISTA = {
   CARREGANDO: 'Carregando os pedidos do dia.',
   VAZIA: 'Ainda não houve pedidos hoje.',
 }
+
+/** Relação de itens vendidos vazia, como a API devolve num dia sem pedidos. */
+export const relacaoVazia = (diaId = 17) => ({
+  diaId,
+  itens: [],
+  total: { quantidade: 0, valor: '0.00' },
+})
