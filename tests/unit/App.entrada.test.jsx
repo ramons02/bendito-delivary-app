@@ -174,7 +174,8 @@ describe('App, tela de entrada', () => {
     await screen.findByRole('heading', { level: 1, name: TITULO })
 
     expect(ultimaPropriedade().abrirNaAncora).toBe(true)
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1)
+    // A ida à seção roda num efeito depois da pintura: o título pode chegar antes dela.
+    await vi.waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1))
 
     await usuario.click(screen.getByRole('button', { name: 'Entrar no sistema' }))
     window.scrollTo.mockClear()
