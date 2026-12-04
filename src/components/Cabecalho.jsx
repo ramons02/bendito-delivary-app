@@ -1,7 +1,8 @@
+import { TEXTOS_CONFIGURACAO } from '../constants/configuracao.js'
 import { TEXTO_SAIR } from '../constants/sessao.js'
 
 /**
- * Cabeçalho do sistema, com as abas e o `Sair`, indisponível enquanto a saída
+ * Cabeçalho do sistema, com as abas, a `Configuração` e o `Sair`, indisponível enquanto a saída
  * está em andamento.
  */
 export default function Cabecalho({ aba, onAba, onSair, saindo = false }) {
@@ -46,6 +47,16 @@ export default function Cabecalho({ aba, onAba, onSair, saindo = false }) {
           onClick={() => onAba('historico')}
         >
           Histórico
+        </button>
+        <button
+          type="button"
+          className={`aba ${aba === 'configuracao' ? 'ativa' : ''}`}
+          aria-current={aba === 'configuracao' ? 'page' : undefined}
+          onClick={() => {
+            if (aba !== 'configuracao') onAba('configuracao')
+          }}
+        >
+          {TEXTOS_CONFIGURACAO.TITULO}
         </button>
         <span className="usuario">Administrador</span>
         <button

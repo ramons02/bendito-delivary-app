@@ -49,7 +49,14 @@ export function testesCardapioCadastro({ celular = false } = {}) {
       await abrirCardapio(page)
 
       const abas = page.getByRole('navigation', { name: 'Seções' }).getByRole('button')
-      await expect(abas).toHaveText(['Vendas do dia', 'Pedidos', 'Cardápio', 'Histórico', 'Sair'])
+      await expect(abas).toHaveText([
+        'Vendas do dia',
+        'Pedidos',
+        'Cardápio',
+        'Histórico',
+        'Configuração',
+        'Sair',
+      ])
       await expect(page.getByRole('button', { name: 'Cardápio', exact: true })).toHaveAttribute(
         'aria-current',
         'page'

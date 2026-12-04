@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test'
 import { exportacaoDetalheSimulada, exportacaoListaSimulada } from './apoio/exportacao.js'
 import { atenderCardapio, criarEstadoCardapio } from './apoio/cardapio.js'
+import { atenderContas, criarEstadoContas } from './apoio/contas.js'
 import {
   atenderCancelamento,
   atenderItensVendidos,
@@ -134,6 +135,11 @@ function recebimentoEmDinheiro(corpo) {
  * dos pedidos gravados e do estorno da venda ligada; cada leitura fica em
  * `leiturasItensVendidos`, e `responderItensVendidos` simula falhas e atrasos.
  * O detalhe do dia encerrado traz a mesma relação e os pedidos do dia.
+ * As contas do administrador e Minha conta (configuração do sistema) são
+ * simuladas pelo contrato de contas, com a conta da sessão e as contas de
+ * `contas`; cada pedido fica em `estado.contas.pedidos`, e `responderContas`
+ * simula recusas, falhas e atrasos. A senha atual errada conta na mesma
+ * contagem de tentativas da sessão.
  */
 export async function prepararApi(
   page,
@@ -164,11 +170,14 @@ export async function prepararApi(
     responderListaPedidos,
     responderCancelamento,
     responderItensVendidos,
+    contas = [],
+    responderContas,
   } = {}
 ) {
   const estado = {
     sessao: criarEstadoSessao({ sessaoAtiva, segundosRestantes }),
     cardapio: criarEstadoCardapio(itensCardapio),
+    contas: criarEstadoContas(contas),
     dia,
     encerrados,
     tentativas: [],
@@ -204,6 +213,8 @@ export async function prepararApi(
     // HU-013: a sessão é conferida antes de tudo, e sem ela toda rota do caixa responde 401.
     if (await atenderSessao(rota, estado, responderSessao)) return undefined
     if (!estado.sessao.ativa) return rota.fulfill(recusaSemSessao())
+
+    if (await atenderContas(rota, estado, responderContas)) return undefined
 
     if (await atenderCardapio(rota, estado, responderCardapio)) return undefined
     if (
