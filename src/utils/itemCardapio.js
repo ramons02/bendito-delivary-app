@@ -64,11 +64,18 @@ export function validarItem({ nome, preco }, itens = [], idAtual = null) {
 const COLACAO = new Intl.Collator('pt-BR', { sensitivity: 'base' })
 
 /**
+ * Comparação dos itens pelo nome, na ordem alfabética do português, sem
+ * diferenciar maiúsculas, minúsculas e acentos, com empate pelo identificador.
+ * A mesma da lista da aba e do texto do cardápio para enviar.
+ */
+export function compararItensPorNome(a, b) {
+  return COLACAO.compare(a.nome, b.nome) || a.id - b.id
+}
+
+/**
  * Ordem da lista do cardápio: ativos primeiro e, em cada grupo, o nome em
  * ordem alfabética do português, com empate pelo identificador.
  */
 export function ordenarItens(itens) {
-  return [...itens].sort(
-    (a, b) => Number(b.ativo) - Number(a.ativo) || COLACAO.compare(a.nome, b.nome) || a.id - b.id
-  )
+  return [...itens].sort((a, b) => Number(b.ativo) - Number(a.ativo) || compararItensPorNome(a, b))
 }

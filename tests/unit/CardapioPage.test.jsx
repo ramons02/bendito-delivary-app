@@ -39,7 +39,9 @@ describe('CardapioPage, leitura', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Carregando o cardápio...')
     await listaCarregada()
-    expect(screen.queryByRole('status')).toBeNull()
+    // O único status que resta é o aviso de cópia da seção de envio, vazio.
+    expect(screen.queryByText('Carregando o cardápio...')).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent('')
     expect(listar).toHaveBeenCalledWith({ incluirInativos: true })
   })
 
