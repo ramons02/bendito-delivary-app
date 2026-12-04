@@ -1609,6 +1609,119 @@ input {
   font-size: 1.1rem;
 }
 
+/* Seletor do modelo e comanda da cozinha, igual ao protótipo. */
+.seletor-cupom {
+  margin-bottom: 14px;
+}
+
+.seletor-cupom .seletor-item {
+  min-width: 0;
+  padding: 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.comanda {
+  background: #fff;
+  border: 2px dashed var(--contorno);
+  border-radius: 12px;
+  padding: 18px;
+  margin-bottom: 14px;
+  color: #1a0e05;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.comanda-topo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-bottom: 10px;
+  border-bottom: 2px dashed #bbb;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+}
+
+.comanda-numero {
+  font-size: 2.2rem;
+  letter-spacing: 0;
+  line-height: 1.1;
+  text-transform: none;
+}
+
+.comanda .cupom-cancelado {
+  margin: 10px 0 0;
+}
+
+.comanda-meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 0 4px;
+  font-weight: 700;
+}
+
+.comanda-cliente {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+}
+
+.comanda-itens {
+  list-style: none;
+  margin: 0;
+  padding: 10px 0;
+  border-top: 2px dashed #bbb;
+  border-bottom: 2px dashed #bbb;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.comanda-itens li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+
+.comanda-qtd {
+  font-size: 2rem;
+  font-weight: 800;
+  min-width: 2.2ch;
+  text-align: right;
+}
+
+.comanda-nome {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+  min-width: 0;
+}
+
+.comanda-obs {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 3px solid #1a0e05;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.comanda-obs span {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+}
+
+.comanda-obs strong {
+  font-size: 1.4rem;
+  line-height: 1.2;
+}
+
 /* Pedidos de hoje, igual ao protótipo. */
 .lista-pedidos {
   list-style: none;

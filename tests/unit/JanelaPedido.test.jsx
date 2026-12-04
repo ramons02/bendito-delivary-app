@@ -54,15 +54,17 @@ describe('JanelaPedido aberta pelo registro', () => {
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
   })
 
-  it('não mostra o seletor, a comanda nem o WhatsApp', () => {
+  it('abre no cupom, sem a comanda nem o WhatsApp, com os botões da comanda da cozinha', () => {
     abrir()
 
-    expect(screen.queryByRole('tablist')).toBeNull()
-    expect(screen.queryByText(/Comanda/)).toBeNull()
+    expect(screen.getByRole('tab', { name: 'Cupom' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel').querySelector('.comanda')).toBeNull()
+    expect(screen.queryByText('Cozinha')).toBeNull()
     expect(screen.queryByText(/WhatsApp$/)).toBeNull()
     expect(screen.getAllByRole('button').map((botao) => botao.textContent)).toEqual([
       'Registrar pedido',
       'Fechar',
+      'Imprimir cupom e comanda',
       'Imprimir',
     ])
   })
@@ -76,15 +78,21 @@ describe('JanelaPedido aberta pelo registro', () => {
   it('o Tab e o Shift+Tab circulam só dentro da janela', async () => {
     const usuario = userEvent.setup()
     abrir()
+    const aba = screen.getByRole('tab', { name: 'Cupom' })
     const fechar = screen.getByRole('button', { name: 'Fechar' })
+    const ambos = screen.getByRole('button', { name: 'Imprimir cupom e comanda' })
     const imprimir = screen.getByRole('button', { name: 'Imprimir' })
 
     await usuario.tab()
+    expect(aba).toHaveFocus()
+    await usuario.tab()
     expect(fechar).toHaveFocus()
+    await usuario.tab()
+    expect(ambos).toHaveFocus()
     await usuario.tab()
     expect(imprimir).toHaveFocus()
     await usuario.tab()
-    expect(fechar).toHaveFocus()
+    expect(aba).toHaveFocus()
     await usuario.tab({ shift: true })
     expect(imprimir).toHaveFocus()
   })
