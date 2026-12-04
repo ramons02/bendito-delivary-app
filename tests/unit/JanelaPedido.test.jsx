@@ -41,7 +41,7 @@ describe('JanelaPedido aberta pelo registro', () => {
     expect(textoDe(janela)).toContain('2 x Marmita grande')
     expect(textoDe(janela)).toContain('Feito no dia, feito com amor!')
     expect(buscarPedido).not.toHaveBeenCalled()
-    expect(within(janela).queryByRole('status')).toBeNull()
+    expect(within(janela).queryByText('Carregando o pedido.')).toBeNull()
   })
 
   it('tem Fechar e Imprimir, os dois fora do papel', () => {
@@ -54,15 +54,16 @@ describe('JanelaPedido aberta pelo registro', () => {
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull()
   })
 
-  it('abre no cupom, sem a comanda nem o WhatsApp, com os botões da comanda da cozinha', () => {
+  it('abre no cupom, sem a comanda, com a seção WhatsApp e os botões da comanda da cozinha', () => {
     abrir()
 
     expect(screen.getByRole('tab', { name: 'Cupom' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tabpanel').querySelector('.comanda')).toBeNull()
     expect(screen.queryByText('Cozinha')).toBeNull()
-    expect(screen.queryByText(/WhatsApp$/)).toBeNull()
+    expect(screen.getByRole('region', { name: 'WhatsApp' })).toBeInTheDocument()
     expect(screen.getAllByRole('button').map((botao) => botao.textContent)).toEqual([
       'Registrar pedido',
+      'Copiar mensagem',
       'Fechar',
       'Imprimir cupom e comanda',
       'Imprimir',
@@ -79,12 +80,21 @@ describe('JanelaPedido aberta pelo registro', () => {
     const usuario = userEvent.setup()
     abrir()
     const aba = screen.getByRole('tab', { name: 'Cupom' })
+    const opcao = screen.getByRole('radio', { name: 'Pedido recebido' })
+    const link = screen.getByRole('link', { name: 'Abrir no WhatsApp' })
+    const copiar = screen.getByRole('button', { name: 'Copiar mensagem' })
     const fechar = screen.getByRole('button', { name: 'Fechar' })
     const ambos = screen.getByRole('button', { name: 'Imprimir cupom e comanda' })
     const imprimir = screen.getByRole('button', { name: 'Imprimir' })
 
     await usuario.tab()
     expect(aba).toHaveFocus()
+    await usuario.tab()
+    expect(opcao).toHaveFocus()
+    await usuario.tab()
+    expect(link).toHaveFocus()
+    await usuario.tab()
+    expect(copiar).toHaveFocus()
     await usuario.tab()
     expect(fechar).toHaveFocus()
     await usuario.tab()

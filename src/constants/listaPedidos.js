@@ -26,7 +26,11 @@ export const MENSAGENS_CANCELAMENTO = {
 /** Botões que uma linha da lista pode mostrar. */
 export const BOTOES_LINHA = {
   REIMPRIMIR: 'REIMPRIMIR',
+  WHATSAPP: 'WHATSAPP',
   CANCELAR: 'CANCELAR',
 }
+
+/** Origem da abertura da janela pelo botão `WhatsApp` da linha. */
+export const ORIGEM_WHATSAPP = 'whatsapp'
 
 export const DIA_EM_ANDAMENTO = 'EM_ANDAMENTO'

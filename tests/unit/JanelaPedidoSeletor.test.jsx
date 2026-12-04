@@ -116,6 +116,9 @@ describe('seletor do modelo na JanelaPedido', () => {
     await usuario.click(aba('Comanda da cozinha'))
     const ordem = [
       aba('Comanda da cozinha'),
+      screen.getByRole('radio', { name: 'Pedido recebido' }),
+      screen.getByRole('link', { name: 'Abrir no WhatsApp' }),
+      botao('Copiar mensagem'),
       botao('Fechar'),
       botao('Imprimir cupom e comanda'),
       botao('Imprimir'),
@@ -149,7 +152,7 @@ describe('seletor do modelo na JanelaPedido', () => {
   it('os botões ficam fora da área do modelo e são iguais nos dois modelos', async () => {
     const usuario = userEvent.setup()
     abrirPeloRegistro()
-    const esperado = ['Fechar', 'Imprimir cupom e comanda', 'Imprimir']
+    const esperado = ['Copiar mensagem', 'Fechar', 'Imprimir cupom e comanda', 'Imprimir']
 
     expect(botoesDaJanela()).toEqual(esperado)
     expect(within(area()).queryAllByRole('button')).toHaveLength(0)

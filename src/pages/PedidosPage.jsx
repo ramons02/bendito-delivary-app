@@ -4,7 +4,11 @@ import FormPedido from '../components/FormPedido.jsx'
 import ItensVendidosHoje from '../components/ItensVendidosHoje.jsx'
 import JanelaPedido from '../components/JanelaPedido.jsx'
 import ListaPedidos from '../components/ListaPedidos.jsx'
-import { MENSAGENS_CANCELAMENTO, TEXTOS_LISTA_PEDIDOS } from '../constants/listaPedidos.js'
+import {
+  MENSAGENS_CANCELAMENTO,
+  ORIGEM_WHATSAPP,
+  TEXTOS_LISTA_PEDIDOS,
+} from '../constants/listaPedidos.js'
 import { FORMA_DINHEIRO, MENSAGENS_DIA } from '../constants/venda.js'
 import { listar } from '../services/cardapioService.js'
 import { buscarDiaAtual } from '../services/diaService.js'
@@ -182,7 +186,8 @@ function pedido(estado, acao) {
  * de cada cancelamento e das recusas de pedido, e em `Tentar de novo`, sem
  * pedido periódico; cada pedido de lista leva uma numeração crescente e só o
  * mais recente vale. O `404` da lista relê o dia em andamento uma única vez.
- * `Reimprimir` abre a janela do pedido no modo de leitura, e o cancelamento
+ * `Reimprimir` abre a janela do pedido no modo de leitura, `WhatsApp` também,
+ * com o foco inicial na seção das mensagens, e o cancelamento
  * estorna a venda ligada pelo `pedidoService.cancelar`.
  *
  * Depois da lista fica a seção `Itens vendidos hoje`, com a relação do dia
@@ -333,12 +338,13 @@ export default function PedidosPage() {
           falhou={listaDoDia.falhou}
           pedindo={listaDoDia.pedindo}
           onTentarDeNovo={() => carregarLista(diaExibido)}
-          onReimprimir={(pedidoDaLinha, origem) =>
+          onReimprimir={(pedidoDaLinha, origem, abertaPor) =>
             setJanela({
               diaId: listaDoDia.diaId,
               pedidoId: pedidoDaLinha.id,
               numero: pedidoDaLinha.numero,
               origem,
+              focoInicial: abertaPor === ORIGEM_WHATSAPP ? 'whatsapp' : 'padrao',
             })
           }
           onCancelar={cancelar}
@@ -355,6 +361,7 @@ export default function PedidosPage() {
           pedidoId={janela.pedidoId}
           numero={janela.numero}
           origem={janela.origem}
+          focoInicial={janela.focoInicial}
           onFechar={() => setJanela(null)}
         />
       )}

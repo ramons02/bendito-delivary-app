@@ -58,16 +58,16 @@ describe('textoLinhaPedido', () => {
 })
 
 describe('botoesDaLinha', () => {
-  it('mostra Reimprimir e Cancelar pedido no pedido ativo do dia em andamento', () => {
-    expect(botoesDaLinha(pedido(), 'EM_ANDAMENTO')).toEqual(['REIMPRIMIR', 'CANCELAR'])
+  it('mostra Reimprimir, WhatsApp e Cancelar pedido no pedido ativo do dia em andamento', () => {
+    expect(botoesDaLinha(pedido(), 'EM_ANDAMENTO')).toEqual(['REIMPRIMIR', 'WHATSAPP', 'CANCELAR'])
   })
 
   it('mostra só Reimprimir no pedido cancelado', () => {
     expect(botoesDaLinha(pedido({ cancelado: true }), 'EM_ANDAMENTO')).toEqual(['REIMPRIMIR'])
   })
 
-  it('mostra só Reimprimir no dia encerrado', () => {
-    expect(botoesDaLinha(pedido(), 'ENCERRADO')).toEqual(['REIMPRIMIR'])
+  it('no dia encerrado mostra Reimprimir e, no pedido não cancelado, WhatsApp', () => {
+    expect(botoesDaLinha(pedido(), 'ENCERRADO')).toEqual(['REIMPRIMIR', 'WHATSAPP'])
     expect(botoesDaLinha(pedido({ cancelado: true }), 'ENCERRADO')).toEqual(['REIMPRIMIR'])
   })
 })

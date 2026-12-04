@@ -9,6 +9,7 @@ import {
 } from '../constants/pedido.js'
 import { buscarPedido } from '../services/pedidoService.js'
 import { imprimir } from '../utils/impressao.js'
+import AvisoWhatsApp from './AvisoWhatsApp.jsx'
 import ComandaPedido from './ComandaPedido.jsx'
 import CupomPedido from './CupomPedido.jsx'
 
@@ -40,6 +41,13 @@ const MODELOS = ['cupom', 'comanda']
  * modo `ambos` e volta ao modelo escolhido no `afterprint`. Nada disso chama
  * a API.
  *
+ * Com o pedido pronto e não cancelado, a seção `WhatsApp` fica depois da
+ * área do modelo e antes dos botões, fora do papel. A janela não relê o
+ * pedido por causa dela: o cancelado vale como lido ao abrir. Com
+ * `focoInicial` `whatsapp` (aberta pelo `WhatsApp` da lista), o foco vai para
+ * a mensagem escolhida da seção quando o pedido aparece; no pedido cancelado,
+ * sem a seção, vai para `Imprimir`, e enquanto carrega fica em `Fechar`.
+ *
  * A janela é desenhada direto no `body`, fora da tela que a abriu, para a
  * impressão do modo `pedido` esconder todo o resto com uma regra só.
  */
@@ -50,6 +58,7 @@ export default function JanelaPedido({
   numero,
   onFechar,
   origem,
+  focoInicial = 'padrao',
 }) {
   const leitura = !pedidoDoRegistro
   const [resposta, setResposta] = useState({ fase: 'carregando' })
@@ -76,9 +85,15 @@ export default function JanelaPedido({
 
   const atual = leitura ? resposta : { fase: 'pronto', pedido: pedidoDoRegistro }
   const pronto = atual.fase === 'pronto'
+  const comWhatsApp = pronto && !atual.pedido?.cancelado
+  const focoNoWhatsApp = useRef(focoInicial === 'whatsapp')
+
+  /** Opção escolhida da seção `WhatsApp`, quando a janela deve abrir nela. */
+  const opcaoDoWhatsApp = () =>
+    focoNoWhatsApp.current ? janela.current?.querySelector('.whats input:checked') : null
 
   useEffect(() => {
-    const alvo = botaoImprimir.current ?? botaoFechar.current
+    const alvo = opcaoDoWhatsApp() ?? botaoImprimir.current ?? botaoFechar.current
     alvo?.focus()
     return () => {
       const elemento = volta.current
@@ -87,7 +102,9 @@ export default function JanelaPedido({
   }, [])
 
   useEffect(() => {
-    if (pronto && document.activeElement === botaoFechar.current) botaoImprimir.current?.focus()
+    if (!pronto || document.activeElement !== botaoFechar.current) return
+    const alvo = opcaoDoWhatsApp() ?? botaoImprimir.current
+    alvo?.focus()
   }, [pronto])
 
   // Ao fechar no meio da impressão conjunta, a escuta do fim dela sai junto.
@@ -260,6 +277,7 @@ export default function JanelaPedido({
               {(imprimindoAmbos || modelo === 'cupom') && <CupomPedido pedido={atual.pedido} />}
               {(imprimindoAmbos || modelo === 'comanda') && <ComandaPedido pedido={atual.pedido} />}
             </div>
+            {comWhatsApp && <AvisoWhatsApp pedido={atual.pedido} />}
           </>
         )}
 

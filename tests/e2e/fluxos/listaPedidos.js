@@ -211,10 +211,10 @@ export function testesListaPedidos({ celular = false } = {}) {
         await expect(daLinha.locator('.pedido-cliente')).toHaveText(cliente)
         expect(normalizar(await daLinha.locator('.pedido-meta').innerText())).toBe(meta)
         expect(normalizar(await daLinha.locator('.pedido-total').innerText())).toBe(total)
-        expect(await botoesDa(page, numero)).toEqual(['Reimprimir', 'Cancelar pedido'])
+        expect(await botoesDa(page, numero)).toEqual(['Reimprimir', 'WhatsApp', 'Cancelar pedido'])
       }
       await expect(secao(page).getByText('Cancelado', { exact: true })).toHaveCount(0)
-      await expect(secao(page).getByRole('button', { name: 'WhatsApp' })).toHaveCount(0)
+      await expect(secao(page).getByRole('button', { name: 'WhatsApp' })).toHaveCount(3)
       if (celular) {
         await semRolagemHorizontal(page)
         await alvosGrandes(page)
