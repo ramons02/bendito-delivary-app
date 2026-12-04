@@ -1,4 +1,5 @@
-import { LEMA, TEXTOS_WHATSAPP as T } from '../constants/whatsapp.js'
+import { MARCA_PADRAO } from '../constants/marca.js'
+import { TEXTOS_WHATSAPP as T } from '../constants/whatsapp.js'
 import { nomeForma } from './cupom.js'
 import { formatarMoedaTexto } from './formato.js'
 
@@ -23,28 +24,29 @@ function linhasDosItens(pedido) {
   return itens.map((item) => `${item.quantidade} x ${item.nome}`)
 }
 
-/** Texto da mensagem da etapa, com `\n` entre as linhas. */
-export function mensagemPedido(pedido, etapa) {
+/** Texto da mensagem da etapa, com `\n` entre as linhas, o nome e o lema da marca. */
+export function mensagemPedido(pedido, etapa, marca = MARCA_PADRAO) {
   const nome = pedido?.cliente ?? ''
+  const { nome: nomeMarca, lema } = marca
   const numero = pedido?.numero ?? ''
   if (etapa === 'entrega') {
-    return `Olá, ${nome}! O seu pedido ${numero} do Bendito Fogão saiu para entrega. Bom apetite!\n\n${LEMA}`
+    return `Olá, ${nome}! O seu pedido ${numero} do ${nomeMarca} saiu para entrega. Bom apetite!\n\n${lema}`
   }
   if (etapa === 'retirada') {
-    return `Olá, ${nome}! O seu pedido ${numero} do Bendito Fogão está pronto para retirada no balcão.\n\n${LEMA}`
+    return `Olá, ${nome}! O seu pedido ${numero} do ${nomeMarca} está pronto para retirada no balcão.\n\n${lema}`
   }
   const observacao = String(pedido?.observacao ?? '').trim()
   const corpo = [...linhasDosItens(pedido)]
   if (observacao) corpo.push(`Observação: ${pedido.observacao}`)
   return [
-    `Olá, ${nome}! Recebemos o seu pedido ${numero} no Bendito Fogão.`,
+    `Olá, ${nome}! Recebemos o seu pedido ${numero} no ${nomeMarca}.`,
     '',
     ...corpo,
     '',
     `Total: ${formatarMoedaTexto(pedido?.total)}`,
     `Pagamento: ${nomeForma(pedido?.formaPagamento)}`,
     '',
-    LEMA,
+    lema,
   ].join('\n')
 }
 

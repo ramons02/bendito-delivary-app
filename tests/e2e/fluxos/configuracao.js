@@ -75,7 +75,11 @@ export function testesConfiguracaoMinhaConta({ celular = false } = {}) {
       const botao = page.getByRole('button', { name: 'Configuração', exact: true })
       await expect(botao).toHaveAttribute('aria-current', 'page')
       await expect(page.getByRole('heading', { level: 2, name: 'Configuração' })).toBeFocused()
-      await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Minha conta', 'Contas'])
+      await expect(page.getByRole('heading', { level: 3 })).toHaveText([
+        'Minha conta',
+        'Contas',
+        'Identidade da marca',
+      ])
       await expect(secao(page, 'Minha conta')).toContainText('Usuário atual: admin')
       await expect(linha(page, 'admin')).toBeVisible()
       await conferirRedacao(page)

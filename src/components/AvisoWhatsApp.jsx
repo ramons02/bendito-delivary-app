@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { ETAPA_INICIAL, TEXTOS_WHATSAPP as T } from '../constants/whatsapp.js'
+import { useMarca } from '../contexts/MarcaContexto.jsx'
 import {
   ETAPAS_WHATSAPP,
   formatarTelefone,
@@ -16,13 +17,15 @@ import BotaoCopiar from './BotaoCopiar.jsx'
  * o link `Abrir no WhatsApp`, só com telefone, `Copiar mensagem` e
  * `Copiar comanda em texto`, que copia a comanda da cozinha sem preços. Não
  * chama nenhum serviço e não grava nada: a mensagem e a comanda são montadas
- * a partir do pedido que a janela já tem. Fica fora do papel na impressão.
+ * a partir do pedido que a janela já tem, com o nome e o lema da marca em uso.
+ * Fica fora do papel na impressão.
  */
 export default function AvisoWhatsApp({ pedido }) {
   const [etapa, setEtapa] = useState(ETAPA_INICIAL)
+  const { marca } = useMarca()
   const idBase = useId()
   const idTitulo = `${idBase}-titulo`
-  const texto = mensagemPedido(pedido, etapa)
+  const texto = mensagemPedido(pedido, etapa, marca)
   const telefone = pedido?.telefone
 
   return (

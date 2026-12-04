@@ -45,6 +45,8 @@ describe('CupomPedido', () => {
       'Troco',
       'R$ 36,00',
       'Observação: sem pimenta',
+      'WhatsApp 62 99400-7655',
+      'WhatsApp 62 99323-9352',
       'Feito no dia, feito com amor!',
     ])
   })

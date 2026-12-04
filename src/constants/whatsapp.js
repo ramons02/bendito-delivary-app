@@ -14,9 +14,6 @@ export const TEXTOS_WHATSAPP = {
   CLIENTE: 'Cliente:',
 }
 
-/** Lema que fecha as três mensagens. */
-export const LEMA = 'Feito no dia, feito com amor!'
-
 /** Etapa escolhida ao abrir a seção. */
 export const ETAPA_INICIAL = 'recebido'
 

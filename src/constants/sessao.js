@@ -12,11 +12,11 @@ export const TEXTOS_LOGIN = {
   voltar: 'Voltar para o início',
   mostrarSenha: 'Mostrar senha',
   ocultarSenha: 'Ocultar senha',
-  nota: 'Acesso exclusivo do administrador do Bendito Fogão.',
-  logoAlt: 'Bendito Fogão Marmitaria Delivery',
-  lema: 'Feito no dia, feito com amor!',
   frase: 'O caixa da marmitaria, simples como a cozinha precisa.',
 }
+
+/** Nota abaixo do `Entrar`, com o nome da marca. */
+export const notaLogin = (nome) => `Acesso exclusivo do administrador do ${nome}.`
 
 export const DESTAQUES_LOGIN = [
   'Vendas do dia com troco na hora',
