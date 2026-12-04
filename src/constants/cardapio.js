@@ -35,6 +35,17 @@ export const TEXTOS_CARDAPIO = {
   FALHA_SITUACAO: 'Não foi possível alterar a situação do item.',
 }
 
+/** Textos da seção `Cardápio para enviar`, ao fim da aba Cardápio. */
+export const TEXTOS_CARDAPIO_PARA_ENVIAR = {
+  TITULO: 'Cardápio para enviar',
+  AJUDA:
+    'Lista só os itens ativos, com preço, pronta para colar na conversa ou no status do WhatsApp.',
+  CABECALHO: 'Cardápio do Bendito Fogão',
+  LEMA: 'Feito no dia, feito com amor!',
+  ABRIR_NO_WHATSAPP: 'Abrir no WhatsApp',
+  COPIAR: 'Copiar cardápio',
+}
+
 /** Campos do item que a API identifica pelo prefixo `[campo]`. */
 export const CAMPOS_ITEM = ['nome', 'preco']
 
