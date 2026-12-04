@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 export const TITULO_PAGINA = 'Seu caixa de delivery, simples como pedir uma marmita.'
 
 const EMOJI = /\p{Extended_Pictographic}/u
-const TRAVESSAO = /[–—]/
+const TRAVESSAO = /[\u2013\u2014]/
 const HIFEN_SOLTO = /(^|\s)-(\s|$)/m
 const CODIGO_DE_HISTORIA = /\b(HU|US)[-\s]?\d+/i
 

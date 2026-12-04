@@ -1,7 +1,7 @@
 import { expect } from 'vitest'
 
 const EMOJI = /\p{Extended_Pictographic}/u
-const TRAVESSAO = /[–—]/
+const TRAVESSAO = /[\u2013\u2014]/
 const HIFEN_SOLTO = /(^|\s)-(\s|$)/
 const CODIGO_DE_HISTORIA = /\b(HU|US)[-\s]?\d+/i
 
