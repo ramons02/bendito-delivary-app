@@ -8,9 +8,10 @@ import { esteMes, ultimos7Dias } from '../utils/periodo.js'
  * duas datas. `Limpar filtro` aparece só quando alguma data está preenchida.
  * Os atalhos partem de `hoje`, a data do restaurante devolvida pelo servidor;
  * sem ela, `Últimos 7 dias` e `Este mês` ficam desabilitados, e `Tudo` e os
- * campos continuam disponíveis.
+ * campos continuam disponíveis. `children`, quando informado, entra no fim do
+ * cartão, como as ações sobre o período exibido.
  */
-export default function FiltroPeriodo({ dataInicial, dataFinal, hoje, onMudar }) {
+export default function FiltroPeriodo({ dataInicial, dataFinal, hoje, onMudar, children }) {
   const id = useId()
   const idDe = `${id}-de`
   const idAte = `${id}-ate`
@@ -74,6 +75,7 @@ export default function FiltroPeriodo({ dataInicial, dataFinal, hoje, onMudar })
           {TEXTOS_HISTORICO.TUDO}
         </button>
       </div>
+      {children}
     </div>
   )
 }

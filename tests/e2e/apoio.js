@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test'
+import { exportacaoDetalheSimulada, exportacaoListaSimulada } from './apoio/exportacao.js'
 
 /**
  * Dia no formato que a API devolve. Os totais viajam como texto com duas casas,
@@ -97,7 +98,9 @@ function recebimentoEmDinheiro(corpo) {
  * com o histórico de dias encerrados, e `hoje` é a data do restaurante que o
  * servidor simulado devolve nele. `instanteDoEstorno` é a data e a
  * hora que o servidor simulado grava no estorno. `responderDetalhe` simula
- * recusas e atrasos do detalhe de um dia encerrado.
+ * recusas e atrasos do detalhe de um dia encerrado. `responderExportacao`
+ * simula falhas e atrasos das duas exportações em CSV, cada pedido registrado
+ * em `pedidosExportacao` com a rota, o filtro da lista ou o dia do detalhe.
  */
 export async function prepararApi(
   page,
@@ -115,6 +118,7 @@ export async function prepararApi(
     responderEstorno,
     responderHistorico,
     responderDetalhe,
+    responderExportacao,
     instanteDoEstorno = '2026-12-02T12:41:17-03:00',
     hoje = '2026-12-01',
   } = {}
@@ -135,6 +139,7 @@ export async function prepararApi(
     instanteDoEstorno,
     pedidosHistorico: [],
     pedidosDetalhe: [],
+    pedidosExportacao: [],
     hoje,
     // Relógio da simulação: cada lançamento registrado recebe o minuto seguinte.
     registros: 0,
@@ -148,6 +153,43 @@ export async function prepararApi(
     if (metodo === 'GET' && caminho === '/api/v1/dias/atual') {
       estado.leiturasDoDia += 1
       return rota.fulfill(json(estado.dia))
+    }
+
+    const exportacao =
+      caminho === '/api/v1/dias/encerrados/exportacao'
+        ? { rota: 'lista' }
+        : /^\/api\/v1\/dias\/([^/]+)\/exportacao$/.exec(caminho)
+    if (exportacao) {
+      if (metodo !== 'GET') {
+        // As rotas são somente leitura: o servidor recusa qualquer escrita, sem efeito.
+        return rota.fulfill({
+          ...recusaApi('Método não permitido neste endereço.', 405),
+          headers: { Allow: 'GET' },
+        })
+      }
+      const parametros = new URL(requisicao.url()).searchParams
+      const pedido =
+        exportacao.rota === 'lista'
+          ? {
+              rota: 'lista',
+              filtro: {
+                dataInicial: parametros.get('dataInicial'),
+                dataFinal: parametros.get('dataFinal'),
+              },
+            }
+          : { rota: 'detalhe', diaId: decodeURIComponent(exportacao[1]) }
+      estado.pedidosExportacao.push(pedido)
+      if (responderExportacao) {
+        const resposta = await responderExportacao({ pedido, estado, rota })
+        // 'abortada' indica que o teste já derrubou o pedido, simulando a falha de rede.
+        if (resposta === 'abortada') return undefined
+        if (resposta) return rota.fulfill(resposta)
+      }
+      return rota.fulfill(
+        pedido.rota === 'lista'
+          ? exportacaoListaSimulada(estado, pedido.filtro)
+          : exportacaoDetalheSimulada(estado, pedido.diaId)
+      )
     }
 
     if (metodo === 'GET' && caminho === '/api/v1/dias/encerrados') {
