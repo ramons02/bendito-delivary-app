@@ -64,6 +64,17 @@ function arquivo(nome, conteudo) {
   }
 }
 
+/** Bloco `Itens vendidos` com a linha vazia depois dele, ou nada com a relação vazia. */
+function blocoItensVendidos(itens) {
+  if (!itens?.length) return []
+  return [
+    ['Itens vendidos'],
+    ['Item', 'Quantidade', 'Valor'],
+    ...itens.map((item) => [textoLivre(item.nome), String(item.quantidade), moeda(item.valor)]),
+    [],
+  ]
+}
+
 /** Valores do fechamento do dia, todos nulos no dia sem conferência. */
 function fechamentoDo(registro) {
   const conferido = registro.valorContado !== undefined && registro.valorContado !== null
@@ -131,9 +142,9 @@ export function exportacaoListaSimulada(estado, filtro) {
 }
 
 /**
- * CSV do detalhe: as recusas do detalhe da HU-010 (404 e 422), o resumo, sem
- * o bloco de itens vendidos, que depende da HU-018, e as movimentações na
- * ordem da listagem, com as estornadas identificadas.
+ * CSV do detalhe: as recusas do detalhe da HU-010 (404 e 422), o resumo, o
+ * bloco `Itens vendidos` com a relação da HU-018, só quando ela tem itens, e
+ * as movimentações na ordem da listagem, com as estornadas identificadas.
  */
 export function exportacaoDetalheSimulada(estado, diaIdTexto) {
   const resposta = detalheSimulado(estado, diaIdTexto)
@@ -158,6 +169,7 @@ export function exportacaoDetalheSimulada(estado, diaIdTexto) {
     ['Diferença', moeda(fechamento.diferenca)],
     ['Situação', situacao(fechamento.diferenca)],
     [],
+    ...blocoItensVendidos(detalhe.itensVendidos),
     [
       'Horário',
       'Tipo',
