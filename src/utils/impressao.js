@@ -1,7 +1,8 @@
 let ouvinteAtivo = null
 
 /**
- * Abre a impressão do navegador no modo informado, `lista` ou `detalhe`. Marca
+ * Abre a impressão do navegador no modo informado, `lista`, `detalhe` ou
+ * `pedido` (só o cupom da janela do pedido, em 80 mm). Marca
  * o `body` com `data-imprimir`, que a folha de impressão usa para escolher o
  * que vai ao papel, chama `window.print()` e remove a marca e o próprio
  * ouvinte no `afterprint`, deixando a tela como estava. Uma impressão nova

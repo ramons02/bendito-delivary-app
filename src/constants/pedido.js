@@ -45,10 +45,34 @@ export const TEXTOS_PEDIDO = {
   REGISTRAR: 'Registrar pedido',
 }
 
-/** Aviso mostrado depois do registro, com o número devolvido pelo servidor. */
-export function textoPedidoRegistrado(numero) {
-  return `Pedido ${numero} registrado.`
+/** Textos da janela do pedido e do cupom. */
+export const TEXTOS_CUPOM = {
+  MARCA: 'Bendito Fogão',
+  SUBTITULO: 'Marmitaria delivery',
+  CANCELADO: 'Pedido cancelado',
+  CLIENTE: 'Cliente:',
+  TOTAL: 'Total',
+  CANAL: 'Canal',
+  PAGAMENTO: 'Pagamento',
+  RECEBIDO: 'Recebido',
+  TROCO: 'Troco',
+  OBSERVACAO: 'Observação:',
+  LEMA: 'Feito no dia, feito com amor!',
+  CARREGANDO: 'Carregando o pedido.',
+  FALHA: 'Não foi possível carregar o pedido.',
+  NAO_ENCONTRADO: 'Pedido não encontrado.',
+  TENTAR_DE_NOVO: 'Tentar de novo',
+  FECHAR: 'Fechar',
+  IMPRIMIR: 'Imprimir',
 }
+
+/** Nome da janela e título do cupom, com o número do pedido no dia. */
+export function textoNumeroPedido(numero) {
+  return `Pedido ${numero}`
+}
+
+/** Modo da folha de impressão que leva só o cupom ao papel. */
+export const MODO_IMPRESSAO_PEDIDO = 'pedido'
 
 export const QUANTIDADE_MAXIMA = 999
 export const TAMANHO_MAXIMO_CLIENTE = 60

@@ -1472,3 +1472,139 @@ input {
     font-size: 1.4rem;
   }
 }
+
+/* Janela do pedido e cupom, igual ao protótipo. */
+.modal-cupom {
+  max-width: 430px;
+}
+
+.cupom {
+  background: #fff;
+  border: 2px dashed var(--contorno);
+  border-radius: 12px;
+  padding: 18px;
+  margin-bottom: 14px;
+  color: #1a0e05;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.cupom-topo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-bottom: 10px;
+  border-bottom: 2px dashed #bbb;
+}
+
+.cupom-marca {
+  font-family: 'Pacifico', cursive;
+  font-weight: 400;
+  font-size: 1.6rem;
+  color: #1a0e05;
+}
+
+.cupom-linha-forte {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-weight: 800;
+  padding: 10px 0;
+}
+
+.cupom-cancelado {
+  margin: 0 0 8px;
+  padding: 6px;
+  text-align: center;
+  font-weight: 800;
+  border: 2px solid var(--vermelho);
+  color: var(--vermelho);
+  border-radius: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cupom-cliente {
+  margin: 0 0 8px;
+}
+
+.cupom-itens {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0;
+  border-top: 2px dashed #bbb;
+  border-bottom: 2px dashed #bbb;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cupom-itens li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+}
+
+.cupom-item-nome {
+  font-weight: 700;
+}
+
+.cupom-item-subtotal {
+  white-space: nowrap;
+}
+
+.cupom-item-unit {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+  color: #555;
+}
+
+.cupom-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 10px 0;
+  font-size: 1.1rem;
+}
+
+.cupom-total strong {
+  font-size: 1.5rem;
+}
+
+.cupom-dados {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cupom-dados div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cupom-dados dt {
+  color: #555;
+}
+
+.cupom-dados dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+.cupom-obs {
+  margin: 10px 0 0;
+}
+
+.cupom-rodape {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 2px dashed #bbb;
+  text-align: center;
+  font-family: 'Pacifico', cursive;
+  font-size: 1.1rem;
+}

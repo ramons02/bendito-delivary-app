@@ -12,6 +12,7 @@ import {
   cardapioNaTela,
   dia,
   escolher,
+  fecharJanelaDoPedido,
   nomesDoPedido,
   pedidoGravado,
   preencher,
@@ -119,7 +120,7 @@ describe('FormPedido, registro com sucesso', () => {
     })
   })
 
-  it('limpa o formulário e a busca e mostra Pedido N registrado.', async () => {
+  it('limpa o formulário e a busca e abre a janela Pedido N, sem o aviso', async () => {
     registrarPedido.mockResolvedValue(pedidoGravado(4))
     const usuario = userEvent.setup()
     await abrir()
@@ -131,7 +132,8 @@ describe('FormPedido, registro com sucesso', () => {
 
     await usuario.click(botaoRegistrar())
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Pedido 4 registrado.')
+    expect(await screen.findByRole('dialog', { name: 'Pedido 4' })).toBeInTheDocument()
+    expect(screen.queryByText('Pedido 4 registrado.')).toBeNull()
     expect(nomesDoPedido()).toEqual([])
     expect(totalNaTela()).toBe('R$ 0,00')
     expect(screen.getByLabelText('Buscar item')).toHaveValue('')
@@ -143,43 +145,46 @@ describe('FormPedido, registro com sucesso', () => {
     expect(botaoRegistrar()).toBeEnabled()
   })
 
-  it('o aviso some ao tocar no próximo item', async () => {
+  it('depois de fechar a janela, o próximo item começa um pedido novo', async () => {
     const usuario = userEvent.setup()
     await abrir()
     await escolher(usuario, 'Marmita grande')
     await preencher(usuario)
     await usuario.click(botaoRegistrar())
-    expect(await screen.findByText('Pedido 1 registrado.')).toBeInTheDocument()
+    await fecharJanelaDoPedido(usuario, 1)
 
     await escolher(usuario, 'Suco natural')
 
-    expect(screen.queryByText('Pedido 1 registrado.')).toBeNull()
+    expect(nomesDoPedido()).toEqual(['Suco natural'])
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
-  it('o aviso some ao enviar de novo', async () => {
+  it('depois de fechar a janela, enviar de novo valida o formulário vazio', async () => {
     const usuario = userEvent.setup()
     await abrir()
     await escolher(usuario, 'Marmita grande')
     await preencher(usuario)
     await usuario.click(botaoRegistrar())
-    expect(await screen.findByText('Pedido 1 registrado.')).toBeInTheDocument()
+    await fecharJanelaDoPedido(usuario, 1)
 
     await usuario.click(botaoRegistrar())
 
-    expect(screen.queryByText('Pedido 1 registrado.')).toBeNull()
     expect(screen.getByText('Informe o nome do cliente.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(registrarPedido).toHaveBeenCalledTimes(1)
   })
 
-  it('o aviso some em Limpar pedido', async () => {
+  it('depois de fechar a janela, Limpar pedido não reabre nada', async () => {
     const usuario = userEvent.setup()
     await abrir()
     await escolher(usuario, 'Marmita grande')
     await preencher(usuario)
     await usuario.click(botaoRegistrar())
-    expect(await screen.findByText('Pedido 1 registrado.')).toBeInTheDocument()
+    await fecharJanelaDoPedido(usuario, 1)
 
     await usuario.click(screen.getByRole('button', { name: 'Limpar pedido' }))
 
-    expect(screen.queryByText('Pedido 1 registrado.')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
   })
 })

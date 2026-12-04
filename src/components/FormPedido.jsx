@@ -42,6 +42,11 @@ function ErroDoCampo({ id, texto }) {
  * por `despachar`; aqui ficam a validação antes do envio, o envio com o dia
  * exibido e o tratamento de cada resposta. Nenhuma mensagem move o foco, e o
  * segundo toque durante o envio é ignorado.
+ *
+ * No sucesso, o pedido, os campos, as mensagens e a busca são limpos e
+ * `Registrar pedido` volta a ficar disponível; só então `aoRegistrarPedido`
+ * recebe o pedido gravado e o botão `Registrar pedido`, para quem abriu a
+ * janela do pedido devolver o foco a ele.
  */
 export default function FormPedido({
   diaId,
@@ -50,13 +55,14 @@ export default function FormPedido({
   campos,
   erros,
   mensagem,
-  aviso,
   despachar,
   onRecarregarCardapio,
   onRecarregarDia,
+  aoRegistrarPedido,
 }) {
   const [enviando, setEnviando] = useState(false)
   const enviandoRef = useRef(false)
+  const botaoRegistrar = useRef(null)
 
   const total = totalEmCentavos(linhas)
   const erroTotal =
@@ -108,15 +114,17 @@ export default function FormPedido({
 
     enviandoRef.current = true
     setEnviando(true)
+    let registrado = null
     try {
-      const pedido = await registrarPedido(diaId, { ...campos, linhas })
-      despachar({ tipo: 'registrado', numero: pedido?.numero })
+      registrado = await registrarPedido(diaId, { ...campos, linhas })
+      despachar({ tipo: 'registrado' })
     } catch (erro) {
       await tratarRecusa(erro)
     } finally {
       enviandoRef.current = false
       setEnviando(false)
     }
+    if (registrado) aoRegistrarPedido?.(registrado, botaoRegistrar.current)
   }
 
   return (
@@ -277,11 +285,6 @@ export default function FormPedido({
           {mensagem}
         </p>
       )}
-      {aviso && (
-        <p className="aviso-ok" role="status">
-          {aviso}
-        </p>
-      )}
 
       <div className="acoes acoes-pedido">
         <button
@@ -292,7 +295,12 @@ export default function FormPedido({
         >
           {TEXTOS_PEDIDO.LIMPAR}
         </button>
-        <button type="submit" className="botao botao-principal" disabled={!pronto || enviando}>
+        <button
+          type="submit"
+          ref={botaoRegistrar}
+          className="botao botao-principal"
+          disabled={!pronto || enviando}
+        >
           {TEXTOS_PEDIDO.REGISTRAR}
         </button>
       </div>

@@ -12,6 +12,7 @@ import {
   cardapioNaTela,
   dia,
   escolher,
+  fecharJanelaDoPedido,
   nomesDoPedido,
   pedidoGravado,
   preencher,
@@ -109,13 +110,13 @@ describe('FormPedido, envio', () => {
     await escolher(usuario, 'Marmita grande')
     await preencher(usuario)
     await usuario.click(botaoRegistrar())
-    expect(await screen.findByText('Pedido 1 registrado.')).toBeInTheDocument()
+    await fecharJanelaDoPedido(usuario, 1)
 
     await escolher(usuario, 'Suco natural')
     await preencher(usuario, { cliente: 'Bia' })
     await usuario.click(botaoRegistrar())
-    expect(await screen.findByText('Pedido 2 registrado.')).toBeInTheDocument()
-    expect(screen.queryByText('Pedido 1 registrado.')).toBeNull()
+    expect(await screen.findByRole('dialog', { name: 'Pedido 2' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Pedido 1' })).toBeNull()
     expect(registrarPedido).toHaveBeenCalledTimes(2)
   })
 })
