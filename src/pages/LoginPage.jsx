@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   DESTAQUES_LOGIN,
   MENSAGENS_SESSAO,
@@ -59,6 +59,11 @@ const OlhoFechado = () => (
  * conferida só no servidor; a tela recusa campo em branco sem enviar nada e
  * mostra uma única mensagem por vez, com papel `alert`. Durante o envio,
  * `Entrar` fica indisponível e novos toques são ignorados.
+ *
+ * No bloqueio do login, a contagem começa pelos segundos informados pelo
+ * servidor e diminui de um em um segundo, sem usar o relógio do aparelho.
+ * Até chegar a zero, `Entrar` fica indisponível e editar os campos não apaga
+ * a mensagem do bloqueio.
  */
 export default function LoginPage({ aoEntrar, aoVoltar }) {
   const [usuario, setUsuario] = useState('')
@@ -68,6 +73,17 @@ export default function LoginPage({ aoEntrar, aoVoltar }) {
   const [bloqueio, setBloqueio] = useState(null)
   const [enviando, setEnviando] = useState(false)
   const emAndamento = useRef(false)
+  // Cada resposta de bloqueio abre uma nova rodada, que reinicia o temporizador.
+  const [rodadaBloqueio, setRodadaBloqueio] = useState(0)
+  const bloqueado = bloqueio !== null
+
+  useEffect(() => {
+    if (!bloqueado) return undefined
+    const temporizador = setInterval(() => {
+      setBloqueio((atual) => (atual === null || atual <= 1 ? null : atual - 1))
+    }, 1000)
+    return () => clearInterval(temporizador)
+  }, [bloqueado, rodadaBloqueio])
 
   const editar = (definir) => (evento) => {
     definir(evento.target.value)
@@ -76,7 +92,7 @@ export default function LoginPage({ aoEntrar, aoVoltar }) {
 
   const enviar = async (evento) => {
     evento.preventDefault()
-    if (emAndamento.current) return
+    if (emAndamento.current || bloqueado) return
     if (!usuario.trim() || !senha) {
       setErro(MENSAGENS_SESSAO.camposObrigatorios)
       return
@@ -88,6 +104,7 @@ export default function LoginPage({ aoEntrar, aoVoltar }) {
       const resultado = await entrar(usuario, senha)
       if (resultado?.bloqueado) {
         setBloqueio(resultado.bloqueado)
+        setRodadaBloqueio((rodada) => rodada + 1)
       } else if (resultado?.recusado === 'credencial') {
         setBloqueio(null)
         setErro(MENSAGENS_SESSAO.credenciaisInvalidas)
@@ -105,7 +122,7 @@ export default function LoginPage({ aoEntrar, aoVoltar }) {
     setEnviando(false)
   }
 
-  const mensagem = bloqueio ? textoBloqueio(bloqueio) : erro
+  const mensagem = bloqueado ? textoBloqueio(bloqueio) : erro
 
   return (
     <div className="login">
@@ -190,8 +207,8 @@ export default function LoginPage({ aoEntrar, aoVoltar }) {
           <button
             type="submit"
             className="botao botao-principal botao-grande"
-            disabled={enviando}
-            aria-disabled={enviando}
+            disabled={enviando || bloqueado}
+            aria-disabled={enviando || bloqueado}
           >
             {TEXTOS_LOGIN.entrar}
           </button>

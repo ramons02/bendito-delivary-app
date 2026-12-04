@@ -41,6 +41,7 @@ Segue o versionamento semântico `vMAJOR.MINOR.PATCH`, como define o Artigo X da
 * Login do administrador, no visual do protótipo, com `Usuário`, `Senha`, o olho que mostra e oculta a senha, `Entrar` e `Voltar para o início`. Campo em branco é recusado sem pedido ao servidor; a credencial errada mostra `Usuário ou senha incorretos.`; a falha de rede mostra `Não foi possível entrar. Verifique a conexão e tente de novo.`; o botão fica indisponível durante o envio.
 * `Sair` no cabeçalho do sistema, que encerra a sessão no servidor e leva à página inicial; na falha, a tela continua no sistema com `Não foi possível sair. Tente de novo.`.
 * Proteção da sessão na tela: qualquer `401` do caixa leva à página inicial e descarta os dados da memória, a tela vai à página inicial no fim do tempo da sessão informado pelo servidor e a página restaurada da memória do navegador confere a sessão de novo antes de mostrar o caixa.
+* Bloqueio do login depois de 5 tentativas erradas: a tela mostra `Muitas tentativas erradas. O login está bloqueado por N segundos.`, com papel `alert` e `por 1 segundo.` no singular, a contagem diminui a cada segundo a partir dos segundos informados pelo servidor e `Entrar` fica indisponível até o fim. Editar os campos não apaga a mensagem do bloqueio, e nova resposta de bloqueio retoma a contagem pelo número recebido.
 
 ### Alterado
 * A confirmação simples de encerramento do caixa dá lugar à janela de conferência cega, e `encerrarDia` passa a receber os valores da conferência. A conversão da vírgula dos valores fica em `utils/valor.js`.
