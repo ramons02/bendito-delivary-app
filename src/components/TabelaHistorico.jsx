@@ -47,7 +47,7 @@ export default function TabelaHistorico({ itens, mensagemVazia, onVerDetalhes })
                   {COLUNAS_HISTORICO.RESULTADO}
                 </th>
                 <th scope="col">{COLUNAS_HISTORICO.DIFERENCA}</th>
-                <td className="acao" />
+                <td className="acao nao-imprimir" />
               </tr>
             </thead>
             <tbody>
@@ -63,7 +63,7 @@ export default function TabelaHistorico({ itens, mensagemVazia, onVerDetalhes })
                   <td>
                     <EtiquetaDiferenca diferenca={dia.diferenca} situacao={dia.situacao} />
                   </td>
-                  <td className="acao">
+                  <td className="acao nao-imprimir">
                     <button
                       type="button"
                       className="botao botao-mini botao-contorno"
