@@ -212,7 +212,7 @@ describe('FormPedido, recusas do servidor', () => {
     confereMantido(['Marmita pequena', 'Marmita grande'])
 
     await usuario.click(botaoRegistrar())
-    expect(await screen.findByText('Pedido 1 registrado.')).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Pedido 1' })).toBeInTheDocument()
     expect(registrarPedido.mock.calls[1][1].linhas[0].preco).toBe('22.00')
   })
 
@@ -238,7 +238,7 @@ describe('FormPedido, recusas do servidor', () => {
 
       await vi.waitFor(() => expect(botaoRegistrar()).toBeEnabled())
       await usuario.click(botaoRegistrar())
-      expect(await screen.findByText('Pedido 1 registrado.')).toBeInTheDocument()
+      expect(await screen.findByRole('dialog', { name: 'Pedido 1' })).toBeInTheDocument()
       expect(registrarPedido.mock.calls[0][0]).toBe(17)
       expect(registrarPedido.mock.calls[1][0]).toBe(18)
     }

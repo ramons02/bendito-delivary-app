@@ -7,6 +7,7 @@ import {
   abrirPedidos,
   cardapioDoGuia,
   escolherItem,
+  fecharJanelaDoPedido,
   formularioPedido,
   irParaPedidos,
   linhaDoPedido,
@@ -63,18 +64,12 @@ async function colunasEmPilha(page) {
   expect(Math.abs(pedido.x - escolha.x)).toBeLessThan(2)
 }
 
-function avisoRegistrado(page, numero) {
-  return formularioPedido(page)
-    .getByRole('status')
-    .filter({ hasText: `Pedido ${numero} registrado.` })
-}
-
 /** Monta e registra um pedido simples de uma marmita grande, em PIX. */
 async function registrarSimples(page, cliente, numero) {
   await escolherItem(page, 'Marmita grande')
   await preencherPedido(page, { cliente })
   await registrarPedidoNaTela(page)
-  await expect(avisoRegistrado(page, numero)).toBeVisible()
+  await fecharJanelaDoPedido(page, numero)
 }
 
 /** Cenários 1, 2 e passo 1 do cenário 16: montar o pedido. */
@@ -248,7 +243,7 @@ export function testesPedidoRegistrar({ celular = false } = {}) {
 
       await registrarPedidoNaTela(page)
 
-      await expect(avisoRegistrado(page, 1)).toBeVisible()
+      await fecharJanelaDoPedido(page, 1)
       expect(await nomesDoPedido(page)).toEqual([])
       await expect(page.getByLabel('Nome do cliente')).toHaveValue('')
       expect(estado.tentativasPedido[0]).toEqual({
@@ -301,7 +296,7 @@ export function testesPedidoRegistrar({ celular = false } = {}) {
       await expect(page.locator('.troco-resultado')).toContainText('36,00')
       await conferirLargura(page)
       await registrarPedidoNaTela(page)
-      await expect(avisoRegistrado(page, 1)).toBeVisible()
+      await fecharJanelaDoPedido(page, 1)
       expect(estado.pedidos[0]).toMatchObject({ valorRecebido: '100.00', troco: '36.00' })
       expect(estado.vendas[0]).toMatchObject({ valorRecebido: '100.00', troco: '36.00' })
 
@@ -309,7 +304,7 @@ export function testesPedidoRegistrar({ celular = false } = {}) {
       await preencherPedido(page, { cliente: 'Rui', forma: 'Dinheiro' })
       await page.getByRole('button', { name: 'Valor exato' }).click()
       await registrarPedidoNaTela(page)
-      await expect(avisoRegistrado(page, 2)).toBeVisible()
+      await fecharJanelaDoPedido(page, 2)
       expect(estado.pedidos[1]).toMatchObject({ valorRecebido: '15.00', troco: '0.00' })
 
       await irParaVendas(page)
@@ -330,12 +325,12 @@ export function testesPedidoRegistrar({ celular = false } = {}) {
           observacao: '  sem pimenta  ',
         })
         await registrarPedidoNaTela(page)
-        await expect(avisoRegistrado(page, 1)).toBeVisible()
+        await fecharJanelaDoPedido(page, 1)
 
         await escolherItem(page, 'Suco natural')
         await preencherPedido(page, { cliente: 'Bia' })
         await registrarPedidoNaTela(page)
-        await expect(avisoRegistrado(page, 2)).toBeVisible()
+        await fecharJanelaDoPedido(page, 2)
 
         expect(estado.pedidos[0]).toMatchObject({
           telefone: '91988887777',
@@ -470,7 +465,7 @@ export function testesPedidoRecusas({ celular = false } = {}) {
         formularioPedido(page).getByRole('button', { name: 'Registrar pedido' })
       ).toBeEnabled()
       await registrarPedidoNaTela(page)
-      await expect(avisoRegistrado(page, 1)).toBeVisible()
+      await fecharJanelaDoPedido(page, 1)
       expect(estado.tentativasPedido.map((tentativa) => tentativa.diaId)).toEqual(['17', '18'])
       expect(estado.pedidos).toHaveLength(1)
       expect(estado.pedidos[0]).toMatchObject({ diaId: 18, numero: 1 })
@@ -507,7 +502,7 @@ export function testesPedidoRecusas({ celular = false } = {}) {
         expect(estado.vendas).toHaveLength(0)
 
         await registrarPedidoNaTela(page)
-        await expect(avisoRegistrado(page, 1)).toBeVisible()
+        await fecharJanelaDoPedido(page, 1)
         expect(estado.pedidos[0].total).toBe('22.00')
       })
 
@@ -544,7 +539,7 @@ export function testesPedidoRecusas({ celular = false } = {}) {
         expect(estado.pedidos).toHaveLength(0)
 
         await registrarPedidoNaTela(page)
-        await expect(avisoRegistrado(page, 1)).toBeVisible()
+        await fecharJanelaDoPedido(page, 1)
       })
     }
   })
@@ -606,7 +601,7 @@ export function testesPedidoNumeracao({ celular = false } = {}) {
         await registrar.dblclick()
         await expect(registrar).toBeDisabled()
         liberar()
-        await expect(avisoRegistrado(page, 1)).toBeVisible()
+        await fecharJanelaDoPedido(page, 1)
         expect(estado.tentativasPedido).toHaveLength(1)
         await expect(registrar).toBeEnabled()
 
@@ -667,7 +662,7 @@ export function testesCardapioPedido({ celular = false } = {}) {
       await escolherItem(page, 'Refrigerante lata')
       await preencherPedido(page, { cliente: 'Caio' })
       await registrarPedidoNaTela(page)
-      await expect(avisoRegistrado(page, 1)).toBeVisible()
+      await fecharJanelaDoPedido(page, 1)
 
       await page.getByRole('button', { name: 'Cardápio', exact: true }).click()
       const linha = page

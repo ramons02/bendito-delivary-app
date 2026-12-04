@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import CardapioPedido from '../components/CardapioPedido.jsx'
 import FormPedido from '../components/FormPedido.jsx'
-import { textoPedidoRegistrado } from '../constants/pedido.js'
+import JanelaPedido from '../components/JanelaPedido.jsx'
 import { FORMA_DINHEIRO } from '../constants/venda.js'
 import { listar } from '../services/cardapioService.js'
 import { buscarDiaAtual } from '../services/diaService.js'
@@ -27,7 +27,6 @@ const PEDIDO_VAZIO = {
   campos: CAMPOS_VAZIOS,
   erros: {},
   mensagem: '',
-  aviso: '',
 }
 
 const INICIAL = { carga: 'carregando', pedindo: true, dia: null, itens: [], ...PEDIDO_VAZIO }
@@ -68,7 +67,6 @@ function pedido(estado, acao) {
         ...estado,
         linhas: adicionarItem(estado.linhas, acao.item),
         erros: semErros(estado.erros, 'itens', 'total'),
-        aviso: '',
       }
     case 'quantidade':
       return {
@@ -95,7 +93,7 @@ function pedido(estado, acao) {
       return { ...estado, campos, erros }
     }
     case 'validado':
-      return { ...estado, erros: acao.erros, mensagem: '', aviso: '' }
+      return { ...estado, erros: acao.erros, mensagem: '' }
     case 'recusado':
       return {
         ...estado,
@@ -103,7 +101,6 @@ function pedido(estado, acao) {
         mensagem: acao.mensagem ?? '',
       }
     case 'registrado':
-      return { ...estado, ...PEDIDO_VAZIO, aviso: textoPedidoRegistrado(acao.numero) }
     case 'limpar':
       return { ...estado, ...PEDIDO_VAZIO }
     default:
@@ -119,9 +116,14 @@ function pedido(estado, acao) {
  * O pedido em montagem vive aqui e some ao trocar de aba, como no protótipo.
  * A aba não pede o painel nem a listagem do dia: eles são lidos quando a aba
  * de vendas volta a ser exibida.
+ *
+ * Depois do registro, o formulário já limpo abre a janela do pedido com a
+ * resposta do servidor, sem nova leitura, e ao fechá-la o foco volta para
+ * `Registrar pedido`.
  */
 export default function PedidosPage() {
   const [estado, despachar] = useReducer(pedido, INICIAL)
+  const [janela, setJanela] = useState(null)
   const ultimaCarga = useRef(0)
   const ultimaLeituraDoDia = useRef(0)
   const montada = useRef(false)
@@ -182,12 +184,19 @@ export default function PedidosPage() {
           campos={estado.campos}
           erros={estado.erros}
           mensagem={estado.mensagem}
-          aviso={estado.aviso}
           despachar={despachar}
           onRecarregarCardapio={() => carregar({ comDia: false })}
           onRecarregarDia={recarregarDia}
+          aoRegistrarPedido={(registrado, origem) => setJanela({ pedido: registrado, origem })}
         />
       </div>
+      {janela && (
+        <JanelaPedido
+          pedido={janela.pedido}
+          origem={janela.origem}
+          onFechar={() => setJanela(null)}
+        />
+      )}
     </section>
   )
 }

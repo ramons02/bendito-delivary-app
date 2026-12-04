@@ -46,6 +46,7 @@ export const MENSAGENS_PEDIDO = {
   OBSERVACAO_LONGA: 'A observação deve ter no máximo 100 caracteres.',
   PRECO_ALTERADO: 'O preço de algum item mudou. Confira o total e registre de novo.',
   DIA_NAO_ENCONTRADO: 'Dia não encontrado.',
+  PEDIDO_NAO_ENCONTRADO: 'Pedido não encontrado.',
   DIA_ENCERRADO:
     'Este dia está encerrado e não aceita lançamentos. A tela foi atualizada para o dia em andamento.',
   FALHA_ENVIO: 'Não foi possível registrar o pedido. Tente de novo.',
@@ -272,10 +273,62 @@ export function registrarPedidoSimulado(estado, diaIdTexto, corpo, registrar) {
     valorRecebido,
     troco,
     lancamentoId,
+    cancelado: false,
+    canceladoEm: null,
     itens,
   }
   estado.pedidos.push(pedido)
   return json(pedido, 201)
+}
+
+/**
+ * Leitura de um pedido do dia (HU-016), pelo contrato `api-ler-pedido.md`:
+ * dia com formato válido e existente, senão `Dia não encontrado.`; pedido com
+ * formato válido e daquele dia, senão `Pedido não encontrado.`; e o cancelado
+ * lido da venda ligada, estornada ou não. Vale também para dia encerrado.
+ */
+export function lerPedidoSimulado(estado, diaIdTexto, pedidoIdTexto) {
+  const diaId = idValido(decodeURIComponent(diaIdTexto))
+  const existe = [estado.dia, ...estado.encerrados].some((dia) => Number(dia.id) === diaId)
+  if (diaId === null || !existe) return recusaApi(M.DIA_NAO_ENCONTRADO, 404)
+  const pedidoId = idValido(decodeURIComponent(pedidoIdTexto))
+  const pedido = estado.pedidos.find((item) => item.id === pedidoId && item.diaId === diaId)
+  if (pedidoId === null || !pedido) return recusaApi(M.PEDIDO_NAO_ENCONTRADO, 404)
+  const venda = estado.vendas.find((item) => item.id === pedido.lancamentoId)
+  const estornadoEm = venda?.estornadoEm ?? null
+  return json({ ...pedido, cancelado: Boolean(estornadoEm), canceladoEm: estornadoEm }, 200)
+}
+
+/**
+ * Atende a rota de um pedido do dia: só o `GET` existe, e os demais métodos
+ * são recusados sem efeito. Cada leitura fica em `leiturasPedido`, e
+ * `responderLeituraPedido` deixa o teste responder antes, para simular
+ * falhas e atrasos. Devolve `true` quando a rota era a de um pedido.
+ */
+export async function atenderLeituraPedido(rota, estado, responderLeituraPedido) {
+  const requisicao = rota.request()
+  const caminho = new URL(requisicao.url()).pathname
+  const encontrado = /^\/api\/v1\/dias\/([^/]+)\/pedidos\/([^/]+)$/.exec(caminho)
+  if (!encontrado) return false
+  if (requisicao.method() !== 'GET') {
+    await rota.fulfill({
+      ...recusaApi('Método não permitido neste endereço.', 405),
+      headers: { Allow: 'GET' },
+    })
+    return true
+  }
+  const leitura = { diaId: encontrado[1], pedidoId: encontrado[2] }
+  estado.leiturasPedido.push(leitura)
+  if (responderLeituraPedido) {
+    const resposta = await responderLeituraPedido({ leitura, estado, rota })
+    if (resposta === 'abortada') return true
+    if (resposta) {
+      await rota.fulfill(resposta)
+      return true
+    }
+  }
+  await rota.fulfill(lerPedidoSimulado(estado, encontrado[1], encontrado[2]))
+  return true
 }
 
 /**
@@ -399,4 +452,17 @@ export async function preencherPedido(
 
 export async function registrarPedidoNaTela(page) {
   await formularioPedido(page).getByRole('button', { name: 'Registrar pedido' }).click()
+}
+
+/** Janela do pedido pelo nome `Pedido N`. */
+export function janelaDoPedido(page, numero) {
+  return page.getByRole('dialog', { name: `Pedido ${numero}` })
+}
+
+/** Confere a janela `Pedido N` aberta pelo registro e a fecha por `Fechar`. */
+export async function fecharJanelaDoPedido(page, numero) {
+  const janela = janelaDoPedido(page, numero)
+  await expect(janela).toBeVisible()
+  await janela.getByRole('button', { name: 'Fechar' }).click()
+  await expect(janela).toHaveCount(0)
 }
