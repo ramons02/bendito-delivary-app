@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import CardapioPedido from '../components/CardapioPedido.jsx'
 import FormPedido from '../components/FormPedido.jsx'
+import ItensVendidosHoje from '../components/ItensVendidosHoje.jsx'
 import JanelaPedido from '../components/JanelaPedido.jsx'
 import ListaPedidos from '../components/ListaPedidos.jsx'
 import { MENSAGENS_CANCELAMENTO, TEXTOS_LISTA_PEDIDOS } from '../constants/listaPedidos.js'
@@ -183,10 +184,16 @@ function pedido(estado, acao) {
  * mais recente vale. O `404` da lista relê o dia em andamento uma única vez.
  * `Reimprimir` abre a janela do pedido no modo de leitura, e o cancelamento
  * estorna a venda ligada pelo `pedidoService.cancelar`.
+ *
+ * Depois da lista fica a seção `Itens vendidos hoje`, com a relação do dia
+ * exibido. O contador `recarga` faz a seção pedir a relação de novo depois de
+ * cada registro com sucesso (`aoRegistrarPedido`) e de cada cancelamento
+ * confirmado (`aoCancelarPedido`); a troca do dia exibido também a pede.
  */
 export default function PedidosPage() {
   const [estado, despachar] = useReducer(pedido, INICIAL)
   const [janela, setJanela] = useState(null)
+  const [recarga, recarregarItensVendidos] = useReducer((contador) => contador + 1, 0)
   const ultimaCarga = useRef(0)
   const ultimaLeituraDoDia = useRef(0)
   const ultimaLista = useRef(0)
@@ -316,6 +323,7 @@ export default function PedidosPage() {
           aoRegistrarPedido={(registrado, origem) => {
             setJanela({ pedido: registrado, origem })
             if (diaExibido !== undefined && diaExibido !== null) carregarLista(diaExibido)
+            recarregarItensVendidos()
           }}
         />
       </div>
@@ -334,10 +342,12 @@ export default function PedidosPage() {
             })
           }
           onCancelar={cancelar}
+          aoCancelarPedido={recarregarItensVendidos}
           aviso={estado.avisoCancelamento}
           onLimparAviso={() => despachar({ tipo: 'avisoCancelamento', texto: '' })}
         />
       )}
+      {estado.dia && <ItensVendidosHoje diaId={diaExibido} recarga={recarga} />}
       {janela && (
         <JanelaPedido
           pedido={janela.pedido}

@@ -26,10 +26,14 @@ import {
   nomesDoPedido,
   pedidosDoGuia,
   recusaApi,
+  relacaoVazia,
 } from './apoioPedido.js'
+import { obter as obterItensVendidos } from '../../src/services/itensVendidosService.js'
 
 vi.mock('../../src/services/cardapioService.js', () => ({ listar: vi.fn() }))
 vi.mock('../../src/services/diaService.js', () => ({ buscarDiaAtual: vi.fn() }))
+// A seção de itens vendidos da aba pede a relação; aqui ela vem vazia.
+vi.mock('../../src/services/itensVendidosService.js', () => ({ obter: vi.fn() }))
 vi.mock('../../src/services/pedidoService.js', () => ({
   registrarPedido: vi.fn(),
   buscarPedido: vi.fn(),
@@ -206,6 +210,7 @@ function ComAbas() {
 describe('PedidosPage, cancelamento', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    obterItensVendidos.mockResolvedValue(relacaoVazia())
     listarCardapio.mockResolvedValue(CARDAPIO)
     buscarDiaAtual.mockResolvedValue(dia())
     listarPedidos.mockResolvedValue(listaDoDia())

@@ -6,10 +6,20 @@ import CardapioPedido from '../../src/components/CardapioPedido.jsx'
 import PedidosPage from '../../src/pages/PedidosPage.jsx'
 import { listar } from '../../src/services/cardapioService.js'
 import { buscarDiaAtual } from '../../src/services/diaService.js'
-import { CARDAPIO, cardapioNaTela, dia, escolher, nomesDoPedido } from './apoioPedido.js'
+import {
+  CARDAPIO,
+  cardapioNaTela,
+  dia,
+  escolher,
+  nomesDoPedido,
+  relacaoVazia,
+} from './apoioPedido.js'
+import { obter as obterItensVendidos } from '../../src/services/itensVendidosService.js'
 
 vi.mock('../../src/services/cardapioService.js', () => ({ listar: vi.fn() }))
 vi.mock('../../src/services/diaService.js', () => ({ buscarDiaAtual: vi.fn() }))
+// A seção de itens vendidos da aba pede a relação; aqui ela vem vazia.
+vi.mock('../../src/services/itensVendidosService.js', () => ({ obter: vi.fn() }))
 vi.mock('../../src/services/pedidoService.js', () => ({
   registrarPedido: vi.fn(),
   listar: vi.fn(async (diaId) => ({ diaId, estado: 'EM_ANDAMENTO', itens: [] })),
@@ -28,6 +38,7 @@ const nomesDaLista = () =>
 
 beforeEach(() => {
   vi.clearAllMocks()
+  obterItensVendidos.mockResolvedValue(relacaoVazia())
   listar.mockResolvedValue(CARDAPIO)
   buscarDiaAtual.mockResolvedValue(dia())
 })

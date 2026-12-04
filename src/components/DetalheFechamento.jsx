@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { STATUS_RECUSA_DETALHE, TEXTOS_DETALHE, VALORES_DETALHE } from '../constants/detalhe.js'
 import { MODOS_IMPRESSAO, TEXTOS_EXPORTACAO } from '../constants/exportacao.js'
-import { horaDoRegistro } from '../constants/movimentacoes.js'
+import { horaDoRegistro, nomeFormaPagamento } from '../constants/movimentacoes.js'
 import { obterDetalhe } from '../services/detalheDiaService.js'
 import { baixarCsvDetalhe } from '../services/exportacaoService.js'
 import { formatarData, formatarHora, formatarMoedaTexto } from '../utils/formato.js'
@@ -9,6 +9,7 @@ import { imprimir } from '../utils/impressao.js'
 import BotaoExportarCsv from './BotaoExportarCsv.jsx'
 import EtiquetaDiferenca from './EtiquetaDiferenca.jsx'
 import ListaMovimentos from './ListaMovimentos.jsx'
+import TabelaItensVendidos from './TabelaItensVendidos.jsx'
 
 const FOCAVEIS =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -17,6 +18,17 @@ const FOCAVEIS =
 function textoDoValor(valor) {
   if (valor === null || valor === undefined) return TEXTOS_DETALHE.NAO_REGISTRADO
   return formatarMoedaTexto(valor)
+}
+
+/** Linha de apoio do pedido: `hh:mm · 1 item · <forma>`, com a quantidade recebida. */
+function textoDoPedido(pedido) {
+  const quantidade = Number(pedido.quantidadeItens) || 0
+  const itens = `${quantidade} ${quantidade === 1 ? TEXTOS_DETALHE.ITEM : TEXTOS_DETALHE.ITENS}`
+  return [
+    horaDoRegistro(pedido.registradoEm),
+    itens,
+    nomeFormaPagamento(pedido.formaPagamento),
+  ].join(' · ')
 }
 
 /**
@@ -29,6 +41,11 @@ function textoDoValor(valor) {
  *
  * As movimentações usam a listagem do dia em modo somente leitura, sem
  * função de estorno: o dia encerrado nunca oferece Estornar.
+ *
+ * Quando o dia teve pedidos, antes das movimentações vêm `Itens vendidos`,
+ * com a tabela da relação e o total pronto do servidor, e `Pedidos do dia`,
+ * na ordem recebida, com o cancelado marcado e sem nenhum botão. Sem pedidos,
+ * as duas seções não aparecem.
  *
  * O foco vai para o título ao abrir e fica dentro da janela; `Voltar ao
  * histórico` e a tecla Esc chamam `onFechar`, e quem abriu devolve o foco.
@@ -180,6 +197,49 @@ export default function DetalheFechamento({ diaId, onFechar }) {
               </div>
             ))}
           </dl>
+        )}
+
+        {detalhe?.pedidos?.length > 0 && (
+          <section className="detalhe-secao" aria-labelledby="titulo-detalhe-itens-vendidos">
+            <h3 className="titulo-secao" id="titulo-detalhe-itens-vendidos">
+              {TEXTOS_DETALHE.ITENS_VENDIDOS}
+            </h3>
+            <TabelaItensVendidos itens={detalhe.itensVendidos} total={detalhe.itensVendidosTotal} />
+          </section>
+        )}
+
+        {detalhe?.pedidos?.length > 0 && (
+          <section className="detalhe-secao" aria-labelledby="titulo-detalhe-pedidos">
+            <h3 className="titulo-secao" id="titulo-detalhe-pedidos">
+              {TEXTOS_DETALHE.PEDIDOS_DO_DIA}
+            </h3>
+            <ul
+              className="lista-pedidos pedidos-detalhe"
+              aria-label={TEXTOS_DETALHE.PEDIDOS_DO_DIA}
+            >
+              {detalhe.pedidos.map((pedido) => (
+                <li
+                  key={pedido.id}
+                  className={`pedido-linha ${pedido.cancelado ? 'cancelado' : ''}`}
+                  data-id={pedido.id}
+                >
+                  <div className="pedido-num">
+                    {TEXTOS_DETALHE.PEDIDO} {pedido.numero}
+                  </div>
+                  <div className="pedido-corpo">
+                    <strong className="pedido-cliente">{pedido.cliente}</strong>
+                    <span className="texto-suave pedido-meta">{textoDoPedido(pedido)}</span>
+                  </div>
+                  <div className="pedido-valor">
+                    <span className="pedido-total">{formatarMoedaTexto(pedido.total)}</span>
+                    {pedido.cancelado && (
+                      <span className="etiqueta estorno">{TEXTOS_DETALHE.CANCELADO}</span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         {detalhe && (
