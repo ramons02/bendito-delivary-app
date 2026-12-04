@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Cabecalho from './components/Cabecalho.jsx'
 import TelaEspera from './components/TelaEspera.jsx'
 import { MENSAGENS_SESSAO } from './constants/sessao.js'
+import CardapioPage from './pages/CardapioPage.jsx'
 import DiaPage from './pages/DiaPage.jsx'
 import HistoricoPage from './pages/HistoricoPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
@@ -146,6 +147,7 @@ export default function App() {
       )}
       <main className="app-main">
         {aba === 'caixa' && <DiaPage />}
+        {aba === 'cardapio' && <CardapioPage />}
         {aba === 'historico' && <HistoricoPage />}
       </main>
     </div>

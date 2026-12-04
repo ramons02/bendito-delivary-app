@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test'
 import { exportacaoDetalheSimulada, exportacaoListaSimulada } from './apoio/exportacao.js'
+import { atenderCardapio, criarEstadoCardapio } from './apoio/cardapio.js'
 import { atenderSessao, criarEstadoSessao, recusaSemSessao } from './apoio/sessao.js'
 
 /**
@@ -106,6 +107,9 @@ function recebimentoEmDinheiro(corpo) {
  * aberta; sem ela, toda rota do caixa responde `401`, como a API desde a
  * HU-013. `segundosRestantes` é o tempo da sessão devolvido pela simulação, e
  * `responderSessao` simula recusas, falhas e atrasos das rotas de sessão.
+ * `itensCardapio` semeia os itens do cardápio (HU-014), no formato que a API
+ * devolve, e `responderCardapio` simula recusas, falhas e atrasos das rotas
+ * do cardápio, cada pedido registrado em `estado.cardapio.pedidos`.
  */
 export async function prepararApi(
   page,
@@ -129,10 +133,13 @@ export async function prepararApi(
     sessaoAtiva = true,
     segundosRestantes,
     responderSessao,
+    itensCardapio = [],
+    responderCardapio,
   } = {}
 ) {
   const estado = {
     sessao: criarEstadoSessao({ sessaoAtiva, segundosRestantes }),
+    cardapio: criarEstadoCardapio(itensCardapio),
     dia,
     encerrados,
     tentativas: [],
@@ -162,6 +169,8 @@ export async function prepararApi(
     // HU-013: a sessão é conferida antes de tudo, e sem ela toda rota do caixa responde 401.
     if (await atenderSessao(rota, estado, responderSessao)) return undefined
     if (!estado.sessao.ativa) return rota.fulfill(recusaSemSessao())
+
+    if (await atenderCardapio(rota, estado, responderCardapio)) return undefined
 
     if (metodo === 'GET' && caminho === '/api/v1/dias/atual') {
       estado.leiturasDoDia += 1
