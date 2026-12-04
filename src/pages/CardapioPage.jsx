@@ -37,7 +37,8 @@ function lista(estado, acao) {
  * Só uma edição fica aberta por vez: abrir outra descarta a anterior sem
  * gravar. O item salvo troca a linha na lista, sem nova leitura. Quando o
  * servidor não encontra o item, a página avisa, fecha a edição e lê a lista
- * de novo.
+ * de novo. Inativar e reativar trocam a linha pelo item devolvido, que vai
+ * para a sua posição na ordem. Não há exclusão de item.
  */
 export default function CardapioPage() {
   const [estado, despachar] = useReducer(lista, INICIAL)
@@ -81,6 +82,11 @@ export default function CardapioPage() {
 
   const itemSalvo = (item) => {
     setEditandoId(null)
+    despachar({ tipo: 'gravado', item })
+  }
+
+  const situacaoAlterada = (item) => {
+    setAviso('')
     despachar({ tipo: 'gravado', item })
   }
 
@@ -135,6 +141,7 @@ export default function CardapioPage() {
                 onEditar={abrirEdicao}
                 onCancelar={() => setEditandoId(null)}
                 onSalvo={itemSalvo}
+                onSituacaoAlterada={situacaoAlterada}
                 onNaoEncontrado={itemNaoEncontrado}
               />
             ))}
