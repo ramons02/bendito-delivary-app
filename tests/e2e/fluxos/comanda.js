@@ -291,17 +291,19 @@ export function testesComanda({ celular = false } = {}) {
         await expect(janela.locator('.cupom')).toBeVisible()
 
         const vistos = []
-        for (let vez = 0; vez < 14; vez += 1) {
+        for (let vez = 0; vez < 16; vez += 1) {
           await page.keyboard.press('Tab')
           const foco = await focoAtual(page)
           expect(foco.naJanela).toBe(true)
           vistos.push(`${foco.papel} ${normalizar(foco.texto)}`.trim())
         }
-        // A seção WhatsApp (spec 021) fica entre a área do modelo e os botões.
+        // A seção WhatsApp (spec 021), com Copiar comanda em texto (spec 022), fica entre a
+        // área do modelo e os botões.
         const volta = [
           'input',
           'a Abrir no WhatsApp',
           'button Copiar mensagem',
+          'button Copiar comanda em texto',
           'button Fechar',
           `button ${AMBOS}`,
           'button Imprimir',
