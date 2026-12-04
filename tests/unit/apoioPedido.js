@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react'
+import { expect } from 'vitest'
 import { ErroApi } from '../../src/services/api.js'
 
 /**
@@ -130,4 +131,54 @@ export async function preencher(
 
 export function botaoRegistrar() {
   return screen.getByRole('button', { name: 'Registrar pedido' })
+}
+
+/** Pedido do contrato da leitura, como a API devolve, para o cupom. */
+export function pedidoDoCupom(extra = {}) {
+  return {
+    id: 312,
+    diaId: 17,
+    numero: 4,
+    registradoEm: '2026-12-01T12:35:09-03:00',
+    cliente: 'Maria',
+    telefone: '91988887777',
+    observacao: 'sem pimenta',
+    canal: 'WHATSAPP_BALCAO',
+    formaPagamento: 'DINHEIRO',
+    total: '64.00',
+    valorRecebido: '100.00',
+    troco: '36.00',
+    lancamentoId: 4821,
+    cancelado: false,
+    canceladoEm: null,
+    itens: [
+      {
+        itemCardapioId: 3,
+        nome: 'Marmita grande',
+        precoUnitario: '28.00',
+        quantidade: 2,
+        subtotal: '56.00',
+      },
+      {
+        itemCardapioId: 7,
+        nome: 'Suco natural',
+        precoUnitario: '8.00',
+        quantidade: 1,
+        subtotal: '8.00',
+      },
+    ],
+    ...extra,
+  }
+}
+
+/** Janela do pedido aberta, pelo nome `Pedido N`. */
+export function janelaDoPedido(numero) {
+  return screen.getByRole('dialog', { name: `Pedido ${numero}` })
+}
+
+/** Espera a janela `Pedido N` aberta pelo registro e a fecha por `Fechar`. */
+export async function fecharJanelaDoPedido(usuario, numero) {
+  const janela = await screen.findByRole('dialog', { name: `Pedido ${numero}` })
+  await usuario.click(within(janela).getByRole('button', { name: 'Fechar' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
 }

@@ -4,7 +4,8 @@
  * abas, os filtros, os atalhos de período, os botões e a coluna de ações. O
  * modo vem de `data-imprimir` no body: `lista` esconde o detalhe e `detalhe`
  * mostra só o detalhe. A estornada continua identificada pela etiqueta e pelo
- * texto do estorno, que não dependem de cor.
+ * texto do estorno, que não dependem de cor. `pedido` leva só o cupom da janela
+ * do pedido, em 80 mm, fundo branco e texto preto, com margem de página de 6 mm.
  */
 @media print {
   html,
@@ -107,7 +108,59 @@
     display: none !important;
   }
 
+  /* Modo pedido: só o cupom, sem a tela por trás, sem fundo escurecido e sem botões. */
+  body[data-imprimir='pedido'] > :not(.cupom-fundo) {
+    display: none !important;
+  }
+
+  body[data-imprimir='pedido'] .cupom-fundo {
+    display: block !important;
+  }
+
+  body[data-imprimir='pedido'] .modal-cupom {
+    page: cupom;
+    width: 80mm !important;
+    max-width: 80mm !important;
+    margin: 0 auto;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+
+  body[data-imprimir='pedido'] .cupom {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  body[data-imprimir='pedido'] .cupom *,
+  body[data-imprimir='pedido'] .cupom-cancelado {
+    color: #000 !important;
+  }
+
+  body[data-imprimir='pedido'] .cupom-topo,
+  body[data-imprimir='pedido'] .cupom-itens,
+  body[data-imprimir='pedido'] .cupom-rodape {
+    border-color: #000 !important;
+  }
+
+  body[data-imprimir='pedido'] .cupom-cancelado {
+    border-color: #000 !important;
+  }
+
+  body[data-imprimir='pedido'] .cupom-itens li {
+    break-inside: avoid;
+  }
+
   @page {
     margin: 10mm;
+  }
+
+  @page cupom {
+    margin: 6mm;
   }
 }

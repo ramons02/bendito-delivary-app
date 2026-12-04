@@ -24,6 +24,18 @@ describe('imprimir', () => {
     expect(document.body.getAttribute('data-imprimir')).toBe(modo)
   })
 
+  it('modo pedido: marca o body, chama a impressão uma vez e remove a marca no afterprint', () => {
+    imprimir('pedido')
+
+    expect(window.print).toHaveBeenCalledTimes(1)
+    expect(impressoes).toEqual(['pedido'])
+    expect(document.body.getAttribute('data-imprimir')).toBe('pedido')
+
+    window.dispatchEvent(new Event('afterprint'))
+
+    expect(document.body.hasAttribute('data-imprimir')).toBe(false)
+  })
+
   it('remove a marca no afterprint', () => {
     imprimir('lista')
 

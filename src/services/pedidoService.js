@@ -14,3 +14,14 @@ export function registrarPedido(diaId, dados) {
     corpo: montarCorpoPedido(dados),
   })
 }
+
+/**
+ * Lê um pedido do dia, com o estado atual do cancelamento, para a janela do
+ * pedido aberta pela reimpressão. Só leitura. A falha chega como ErroApi, com
+ * o status e a mensagem do corpo (zero na falha de rede).
+ */
+export function buscarPedido(diaId, pedidoId) {
+  const dia = encodeURIComponent(String(diaId))
+  const pedido = encodeURIComponent(String(pedidoId))
+  return requisitar(`/api/v1/dias/${dia}/pedidos/${pedido}`)
+}
