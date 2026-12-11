@@ -50,6 +50,20 @@ Os testes de tela substituem a API por respostas controladas e não precisam do 
 
 O endereço da API e demais parâmetros vêm de variáveis de ambiente. Os nomes e os modelos por ambiente ficam no repositório `bendito-delivary-infra`.
 
+## Publicação
+
+A tela tem dois ambientes, cada um com o seu projeto no Vercel e o seu arquivo de configuração. Os dois arquivos existem iguais na `dev` e na `main` e só diferem no destino do repasse de `/api`.
+
+| Ambiente | Ramo | Projeto do Vercel | Configuração | Destino do repasse |
+|---|---|---|---|---|
+| Homologação | `dev` | `bendito-fogao-homolog` | `vercel.json` | API no Render |
+| Produção | `main` | `bendito-fogao` | `vercel.producao.json` | API na VPS, pelo endereço interno |
+
+* **Produção, automática.** Cada envio para a `main` roda o fluxo `.github/workflows/publicar-producao.yml`: primeiro os testes do app, depois a conferência da API da produção e, só com ela respondendo, a publicação no projeto `bendito-fogao` com `vercel.producao.json`. A conferência usa `CONFERIR_API`, montado por `node scripts/endereco-conferencia.js` a partir do destino de `vercel.producao.json`; sem resposta `200` em 60 segundos, nada é publicado. Promova a API para a `main` antes do app e espere o fluxo dela terminar verde.
+* **Segredos do environment `producao`** do GitHub, cadastrados pelo responsável: `VERCEL_TOKEN`, `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID`. Nenhum valor fica no repositório.
+* **Homologação e reserva da produção, manual.** Na pasta do app, com a linha de comando do Vercel já autenticada, rode `node scripts/publicar-tela.js <homologacao|producao>`. O roteiro escolhe o projeto e a configuração pelo ambiente e recusa, sem publicar, ambiente desconhecido, produção fora da `main`, homologação fora da `dev` e árvore com mudanças não gravadas. Ao publicar, mostra o ambiente, o projeto e o commit.
+* **O destino de cada ambiente não muda na promoção.** Promover a `dev` para a `main` leva os dois arquivos juntos, e cada ambiente continua lendo o seu: a homologação segue no Render e a produção segue na VPS.
+
 ## Fluxo de trabalho
 
 * `main` é a produção e `dev` é a homologação.

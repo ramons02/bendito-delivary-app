@@ -1,0 +1,62 @@
+name: Publicar a produção
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: publicar-producao
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    uses: ./.github/workflows/testes-app.yml
+
+  publicacao:
+    needs: testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: producao
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Montar o endereço de conferência da API
+        run: echo "CONFERIR_API=$(node scripts/endereco-conferencia.js)" >> "$GITHUB_ENV"
+
+      - name: Conferir que a API da produção responde
+        run: |
+          for tentativa in $(seq 1 12); do
+            codigo=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 5 "$CONFERIR_API" || true)
+            if [ "$codigo" = "200" ]; then
+              echo "A API da produção respondeu."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "A API da produção não respondeu. Nada foi publicado."
+          exit 1
+
+      - name: Instalar a linha de comando do Vercel
+        run: npm install --global vercel@65.3.1
+
+      - name: Publicar a tela da produção
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: vercel deploy --prod --local-config vercel.producao.json --token "$VERCEL_TOKEN" --yes
+
+      - name: Escrever o resumo da publicação
+        run: |
+          {
+            echo "Ambiente: producao"
+            echo "Projeto: bendito-fogao"
+            echo "Commit: ${GITHUB_SHA::7}"
+          } >> "$GITHUB_STEP_SUMMARY"
