@@ -8,5 +8,8 @@
       "source": "/api/:path*",
       "destination": "https://bendito-fogao-homolog-api.onrender.com/api/:path*"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": false
+  }
 }
