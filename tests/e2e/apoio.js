@@ -1,4 +1,17 @@
 import { expect } from '@playwright/test'
+import { exportacaoDetalheSimulada, exportacaoListaSimulada } from './apoio/exportacao.js'
+import { atenderCardapio, criarEstadoCardapio } from './apoio/cardapio.js'
+import { atenderContas, criarEstadoContas } from './apoio/contas.js'
+import { atenderMarca, criarEstadoMarca } from './apoio/marca.js'
+import {
+  atenderCancelamento,
+  atenderItensVendidos,
+  atenderLeituraPedido,
+  atenderPedido,
+  pedidosDoDetalhe,
+  relacaoItensVendidos,
+} from './apoio/pedido.js'
+import { atenderSessao, criarEstadoSessao, recusaSemSessao } from './apoio/sessao.js'
 
 /**
  * Dia no formato que a API devolve. Os totais viajam como texto com duas casas,
@@ -97,7 +110,41 @@ function recebimentoEmDinheiro(corpo) {
  * com o histórico de dias encerrados, e `hoje` é a data do restaurante que o
  * servidor simulado devolve nele. `instanteDoEstorno` é a data e a
  * hora que o servidor simulado grava no estorno. `responderDetalhe` simula
- * recusas e atrasos do detalhe de um dia encerrado.
+ * recusas e atrasos do detalhe de um dia encerrado. `responderExportacao`
+ * simula falhas e atrasos das duas exportações em CSV, cada pedido registrado
+ * em `pedidosExportacao` com a rota, o filtro da lista ou o dia do detalhe.
+ * `sessaoAtiva` (padrão verdadeiro) diz se a sessão do administrador já está
+ * aberta; sem ela, toda rota do caixa responde `401`, como a API desde a
+ * HU-013. `segundosRestantes` é o tempo da sessão devolvido pela simulação, e
+ * `responderSessao` simula recusas, falhas e atrasos das rotas de sessão.
+ * `itensCardapio` semeia os itens do cardápio (HU-014), no formato que a API
+ * devolve, e `responderCardapio` simula recusas, falhas e atrasos das rotas
+ * do cardápio, cada pedido registrado em `estado.cardapio.pedidos`.
+ * O registro de pedido (HU-015) é simulado pelo contrato dele, com a venda
+ * ligada gravada em `vendas`; cada tentativa fica em `tentativasPedido`, os
+ * pedidos gravados em `pedidos`, e `responderPedido` simula recusas, falhas e
+ * atrasos da rota. A leitura de um pedido (HU-016) é simulada pelo contrato
+ * dela, com o cancelado lido da venda ligada; cada leitura fica em
+ * `leiturasPedido`, e `responderLeituraPedido` simula falhas e atrasos.
+ * A lista dos pedidos do dia e o cancelamento (HU-017) são simulados pelo
+ * contrato deles: o cancelamento estorna a venda ligada com o
+ * `instanteDoEstorno`, o que tira o pedido do resumo e marca a venda como
+ * estornada na listagem; cada lista fica em `listasPedidos` e cada
+ * cancelamento em `cancelamentos`, e `responderListaPedidos` e
+ * `responderCancelamento` simulam recusas, falhas e atrasos.
+ * A relação de itens vendidos (HU-018) é simulada pelo contrato dela, a partir
+ * dos pedidos gravados e do estorno da venda ligada; cada leitura fica em
+ * `leiturasItensVendidos`, e `responderItensVendidos` simula falhas e atrasos.
+ * O detalhe do dia encerrado traz a mesma relação e os pedidos do dia.
+ * As contas do administrador e Minha conta (configuração do sistema) são
+ * simuladas pelo contrato de contas, com a conta da sessão e as contas de
+ * `contas`; cada pedido fica em `estado.contas.pedidos`, e `responderContas`
+ * simula recusas, falhas e atrasos. A senha atual errada conta na mesma
+ * contagem de tentativas da sessão.
+ * A identidade da marca é simulada pelo contrato da marca, antes da
+ * conferência da sessão, porque a leitura e a logo respondem sem sessão:
+ * `marca` semeia a identidade gravada (o padrão sem ela), cada pedido fica em
+ * `estado.marca.pedidos`, e `responderMarca` simula recusas, falhas e atrasos.
  */
 export async function prepararApi(
   page,
@@ -115,11 +162,30 @@ export async function prepararApi(
     responderEstorno,
     responderHistorico,
     responderDetalhe,
+    responderExportacao,
     instanteDoEstorno = '2026-12-02T12:41:17-03:00',
     hoje = '2026-12-01',
+    sessaoAtiva = true,
+    segundosRestantes,
+    responderSessao,
+    itensCardapio = [],
+    responderCardapio,
+    responderPedido,
+    responderLeituraPedido,
+    responderListaPedidos,
+    responderCancelamento,
+    responderItensVendidos,
+    contas = [],
+    responderContas,
+    marca,
+    responderMarca,
   } = {}
 ) {
   const estado = {
+    sessao: criarEstadoSessao({ sessaoAtiva, segundosRestantes }),
+    cardapio: criarEstadoCardapio(itensCardapio),
+    contas: criarEstadoContas(contas),
+    marca: criarEstadoMarca(marca),
     dia,
     encerrados,
     tentativas: [],
@@ -135,7 +201,14 @@ export async function prepararApi(
     instanteDoEstorno,
     pedidosHistorico: [],
     pedidosDetalhe: [],
+    pedidosExportacao: [],
     hoje,
+    pedidos: [],
+    tentativasPedido: [],
+    leiturasPedido: [],
+    listasPedidos: [],
+    cancelamentos: [],
+    leiturasItensVendidos: [],
     // Relógio da simulação: cada lançamento registrado recebe o minuto seguinte.
     registros: 0,
   }
@@ -145,9 +218,71 @@ export async function prepararApi(
     const metodo = requisicao.method()
     const caminho = new URL(requisicao.url()).pathname
 
+    // A identidade da marca é lida sem sessão; salvar e restaurar conferem a sessão na simulação.
+    if (await atenderMarca(rota, estado, responderMarca)) return undefined
+
+    // HU-013: a sessão é conferida antes de tudo, e sem ela toda rota do caixa responde 401.
+    if (await atenderSessao(rota, estado, responderSessao)) return undefined
+    if (!estado.sessao.ativa) return rota.fulfill(recusaSemSessao())
+
+    if (await atenderContas(rota, estado, responderContas)) return undefined
+
+    if (await atenderCardapio(rota, estado, responderCardapio)) return undefined
+    if (
+      await atenderPedido(
+        rota,
+        estado,
+        responderPedido,
+        () => proximoRegistro(estado),
+        responderListaPedidos
+      )
+    ) {
+      return undefined
+    }
+    if (await atenderCancelamento(rota, estado, responderCancelamento)) return undefined
+    if (await atenderLeituraPedido(rota, estado, responderLeituraPedido)) return undefined
+    if (await atenderItensVendidos(rota, estado, responderItensVendidos)) return undefined
+
     if (metodo === 'GET' && caminho === '/api/v1/dias/atual') {
       estado.leiturasDoDia += 1
       return rota.fulfill(json(estado.dia))
+    }
+
+    const exportacao =
+      caminho === '/api/v1/dias/encerrados/exportacao'
+        ? { rota: 'lista' }
+        : /^\/api\/v1\/dias\/([^/]+)\/exportacao$/.exec(caminho)
+    if (exportacao) {
+      if (metodo !== 'GET') {
+        // As rotas são somente leitura: o servidor recusa qualquer escrita, sem efeito.
+        return rota.fulfill({
+          ...recusaApi('Método não permitido neste endereço.', 405),
+          headers: { Allow: 'GET' },
+        })
+      }
+      const parametros = new URL(requisicao.url()).searchParams
+      const pedido =
+        exportacao.rota === 'lista'
+          ? {
+              rota: 'lista',
+              filtro: {
+                dataInicial: parametros.get('dataInicial'),
+                dataFinal: parametros.get('dataFinal'),
+              },
+            }
+          : { rota: 'detalhe', diaId: decodeURIComponent(exportacao[1]) }
+      estado.pedidosExportacao.push(pedido)
+      if (responderExportacao) {
+        const resposta = await responderExportacao({ pedido, estado, rota })
+        // 'abortada' indica que o teste já derrubou o pedido, simulando a falha de rede.
+        if (resposta === 'abortada') return undefined
+        if (resposta) return rota.fulfill(resposta)
+      }
+      return rota.fulfill(
+        pedido.rota === 'lista'
+          ? exportacaoListaSimulada(estado, pedido.filtro)
+          : exportacaoDetalheSimulada(estado, pedido.diaId)
+      )
     }
 
     if (metodo === 'GET' && caminho === '/api/v1/dias/encerrados') {
@@ -333,7 +468,9 @@ function recusaApi(mensagem, status) {
  * contrato: formato do identificador e existência do dia (404), dia encerrado
  * (422). O resumo e as movimentações são os mesmos das rotas do resumo e da
  * listagem, e os valores do fechamento são os gravados no encerramento, todos
- * nulos no dia sem conferência. Sem pedidos, as listas vêm vazias.
+ * nulos no dia sem conferência. Os itens vendidos são a mesma relação da rota
+ * da HU-018 e os pedidos são os do dia, com o cancelado lido da venda ligada;
+ * sem pedidos, as listas vêm vazias.
  */
 export function detalheSimulado(estado, diaIdTexto) {
   const diaId = idDaRota(diaIdTexto)
@@ -344,6 +481,7 @@ export function detalheSimulado(estado, diaIdTexto) {
   }
   const resumo = JSON.parse(resumoSimulado(estado, diaId).body)
   const { itens } = JSON.parse(listagemSimulada(estado, diaId).body)
+  const relacao = relacaoItensVendidos(estado, diaId)
   const conferido = registro.valorContado !== undefined && registro.valorContado !== null
   return json({
     diaId,
@@ -360,9 +498,9 @@ export function detalheSimulado(estado, diaIdTexto) {
       situacao: conferido ? registro.situacao : null,
     },
     movimentacoes: itens,
-    itensVendidos: [],
-    itensVendidosTotal: { quantidade: 0, valor: '0.00' },
-    pedidos: [],
+    itensVendidos: relacao.itens,
+    itensVendidosTotal: relacao.total,
+    pedidos: pedidosDoDetalhe(estado, diaId),
   })
 }
 
@@ -640,7 +778,32 @@ export function estornoSimulado(estado, diaIdTexto, lancamentoIdTexto) {
     return json({ sucesso: false, mensagem: 'Esta movimentação já foi estornada.' }, 422)
   }
   item.estornadoEm = estado.instanteDoEstorno
+  estado.dia = totaisSemEstornado(estado.dia, item, Boolean(daVenda))
   return json(itemDaListagem(item, daVenda ? 'VENDA' : 'SAIDA'))
+}
+
+/**
+ * Totais do dia sem a movimentação estornada, como a API soma: a venda sai das
+ * entradas e do resultado, a sangria das sangrias e a despesa das despesas e do
+ * resultado. A contagem de lançamentos não muda, porque o estornado continua
+ * na listagem. O dia encerrado leva esses totais para o histórico.
+ */
+function totaisSemEstornado(dia, item, venda) {
+  if (venda) {
+    return {
+      ...dia,
+      totalEntradas: subtrair(dia.totalEntradas, item.valor),
+      resultado: subtrair(dia.resultado, item.valor),
+    }
+  }
+  if (item.categoria === 'SANGRIA') {
+    return { ...dia, totalSangrias: subtrair(dia.totalSangrias, item.valor) }
+  }
+  return {
+    ...dia,
+    totalDespesas: subtrair(dia.totalDespesas, item.valor),
+    resultado: somar(dia.resultado, item.valor),
+  }
 }
 
 const subtrair = (a, b) => (Number(a) - Number(b)).toFixed(2)

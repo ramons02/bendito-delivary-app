@@ -2,7 +2,18 @@ import { defineConfig, devices } from '@playwright/test'
 
 // A tela conversa com a API por caminho relativo. Os testes de tela substituem a API por
 // respostas controladas, então não precisam de um banco nem do back-end ligado.
-const PORTA = 5199
+//
+// Sessão do administrador: a API simulada (tests/e2e/apoio/sessao.js) responde as rotas
+// de /api/v1/sessao e começa com a sessão aberta, então os testes das telas do caixa
+// entram direto no sistema depois da tela de espera, sem passo de preparação nem
+// credencial guardada. Os testes de login, de entrada e de proteção da sessão começam
+// sem sessão ou trocam as respostas da sessão no próprio teste.
+//
+// Bloqueio do login (login-bloqueio-*.spec.js): o controle de tentativas também é
+// simulado e vale só para a página do teste que o provocou, então esses arquivos rodam
+// nos projetos de computador e de celular, em paralelo com os demais, sem o projeto em
+// série que a tarefa previa para o bloqueio global da API real.
+const PORTA = Number(process.env.PLAYWRIGHT_PORTA ?? 5199)
 
 // Cada fluxo tem um arquivo para computador e outro para celular. O arquivo terminado
 // em -celular ou -mobile roda só na largura de celular, e os demais só no computador.

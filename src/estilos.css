@@ -119,6 +119,12 @@ input {
   color: var(--creme);
 }
 
+.usuario {
+  color: var(--creme-suave);
+  font-weight: 700;
+  padding: 0 6px 0 10px;
+}
+
 .aba.ativa {
   background: var(--laranja);
   border-color: var(--laranja);
@@ -472,7 +478,7 @@ input {
 }
 
 .kpi-destaque {
-  background: linear-gradient(135deg, #f58a1f, #d86c0c);
+  background: linear-gradient(135deg, var(--laranja), var(--laranja-escuro));
   border-color: var(--laranja);
 }
 
@@ -621,6 +627,12 @@ input {
 
 .historico-falha .aviso-erro {
   margin: 0;
+}
+
+/* Aviso de falha da exportação: sempre numa linha própria, depois dos botões. */
+.aviso-exportacao {
+  order: 1;
+  flex-basis: 100%;
 }
 
 .resumo-grade {
@@ -862,6 +874,14 @@ input {
   .aba {
     justify-content: center;
     padding: 8px 12px;
+  }
+
+  .abas .botao {
+    grid-column: 1 / -1;
+  }
+
+  .usuario {
+    display: none;
   }
 
   .cartao {
@@ -1179,4 +1199,997 @@ input {
 }
 .resultado-valor {
   font-size: 2.2rem;
+}
+
+/* Cardápio */
+.itens-cardapio {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.item-cardapio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  background: var(--fundo-2);
+  border-radius: 14px;
+}
+
+.item-cardapio.inativo {
+  opacity: 0.6;
+}
+
+.item-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.item-acoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.item-edicao {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.item-cardapio .aviso-erro {
+  width: 100%;
+}
+
+.cardapio-falha {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.cardapio-aviso {
+  margin-bottom: 12px;
+}
+
+/* Aba Pedidos, igual ao protótipo. */
+.pedidos-tela {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.pedido-carga {
+  margin-top: 14px;
+}
+
+.grade-itens {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.botao-item {
+  width: 100%;
+  min-height: 84px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 14px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 2px solid var(--contorno);
+  border-radius: 18px;
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    transform 0.08s,
+    background 0.12s;
+}
+
+.botao-item:hover {
+  border-color: var(--laranja);
+  background: #fff8ee;
+}
+
+.botao-item:active {
+  transform: scale(0.98);
+}
+
+.botao-item-nome {
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.botao-item-preco {
+  color: var(--laranja-escuro);
+  font-weight: 800;
+}
+
+.linhas-pedido {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.linha-pedido {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  background: var(--fundo-2);
+  border-radius: 14px;
+}
+
+.linha-nome {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.linha-nome span {
+  color: var(--creme-suave);
+  font-size: 0.85rem;
+}
+
+.qtd {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #fff;
+  border: 1px solid var(--contorno);
+  border-radius: 999px;
+  padding: 2px;
+}
+
+.qtd button {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--laranja-escuro);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.qtd button:hover:not(:disabled) {
+  background: rgba(245, 138, 31, 0.14);
+}
+
+.qtd button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.qtd svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.qtd span {
+  min-width: 26px;
+  text-align: center;
+  font-weight: 800;
+}
+
+.linha-subtotal {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.remover {
+  min-height: 44px;
+  padding: 4px 8px;
+  background: transparent;
+  border: 0;
+  color: #c8201e;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.vazio-linha {
+  margin: 0;
+  padding: 14px;
+  border: 2px dashed var(--contorno);
+  border-radius: 14px;
+  text-align: center;
+}
+
+.total-pedido {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--laranja), var(--laranja-escuro));
+  color: #1a0e05;
+}
+
+.total-pedido strong {
+  font-size: 1.8rem;
+  white-space: nowrap;
+}
+
+.acoes-pedido {
+  justify-content: space-between;
+}
+
+@media (max-width: 560px) {
+  .linha-pedido {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .linha-subtotal {
+    text-align: right;
+  }
+
+  .remover {
+    justify-self: end;
+  }
+
+  .grade-itens {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .acoes-pedido .botao {
+    flex: 1 1 140px;
+  }
+
+  .total-pedido strong {
+    font-size: 1.4rem;
+  }
+}
+
+/* Janela do pedido e cupom, igual ao protótipo. */
+.modal-cupom {
+  max-width: 430px;
+}
+
+.cupom {
+  background: #fff;
+  border: 2px dashed var(--contorno);
+  border-radius: 12px;
+  padding: 18px;
+  margin-bottom: 14px;
+  color: #1a0e05;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.cupom-topo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-bottom: 10px;
+  border-bottom: 2px dashed #bbb;
+}
+
+.cupom-marca {
+  font-family: 'Pacifico', cursive;
+  font-weight: 400;
+  font-size: 1.6rem;
+  color: #1a0e05;
+}
+
+.cupom-linha-forte {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-weight: 800;
+  padding: 10px 0;
+}
+
+.cupom-cancelado {
+  margin: 0 0 8px;
+  padding: 6px;
+  text-align: center;
+  font-weight: 800;
+  border: 2px solid var(--vermelho);
+  color: var(--vermelho);
+  border-radius: 8px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cupom-cliente {
+  margin: 0 0 8px;
+}
+
+.cupom-itens {
+  list-style: none;
+  margin: 0;
+  padding: 8px 0;
+  border-top: 2px dashed #bbb;
+  border-bottom: 2px dashed #bbb;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cupom-itens li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+}
+
+.cupom-item-nome {
+  font-weight: 700;
+}
+
+.cupom-item-subtotal {
+  white-space: nowrap;
+}
+
+.cupom-item-unit {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+  color: #555;
+}
+
+.cupom-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 10px 0;
+  font-size: 1.1rem;
+}
+
+.cupom-total strong {
+  font-size: 1.5rem;
+}
+
+.cupom-dados {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cupom-dados div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cupom-dados dt {
+  color: #555;
+}
+
+.cupom-dados dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+.cupom-obs {
+  margin: 10px 0 0;
+}
+
+.cupom-contatos {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  text-align: center;
+  font-weight: 700;
+}
+
+.cupom-contatos + .cupom-rodape {
+  margin-top: 8px;
+}
+
+.cupom-rodape {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 2px dashed #bbb;
+  text-align: center;
+  font-family: 'Pacifico', cursive;
+  font-size: 1.1rem;
+}
+
+/* Seletor do modelo e comanda da cozinha, igual ao protótipo. */
+.seletor-cupom {
+  margin-bottom: 14px;
+}
+
+.seletor-cupom .seletor-item {
+  min-width: 0;
+  padding: 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.comanda {
+  background: #fff;
+  border: 2px dashed var(--contorno);
+  border-radius: 12px;
+  padding: 18px;
+  margin-bottom: 14px;
+  color: #1a0e05;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.comanda-topo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-bottom: 10px;
+  border-bottom: 2px dashed #bbb;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+}
+
+.comanda-numero {
+  font-size: 2.2rem;
+  letter-spacing: 0;
+  line-height: 1.1;
+  text-transform: none;
+}
+
+.comanda .cupom-cancelado {
+  margin: 10px 0 0;
+}
+
+.comanda-meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 0 4px;
+  font-weight: 700;
+}
+
+.comanda-cliente {
+  margin: 0 0 8px;
+  font-size: 1.15rem;
+}
+
+.comanda-itens {
+  list-style: none;
+  margin: 0;
+  padding: 10px 0;
+  border-top: 2px dashed #bbb;
+  border-bottom: 2px dashed #bbb;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.comanda-itens li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+}
+
+.comanda-qtd {
+  font-size: 2rem;
+  font-weight: 800;
+  min-width: 2.2ch;
+  text-align: right;
+}
+
+.comanda-nome {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+  min-width: 0;
+}
+
+.comanda-obs {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 3px solid #1a0e05;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.comanda-obs span {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+}
+
+.comanda-obs strong {
+  font-size: 1.4rem;
+  line-height: 1.2;
+}
+
+/* Pedidos de hoje, igual ao protótipo. */
+.lista-pedidos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pedido-linha {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  background: var(--fundo-2);
+  border-radius: 14px;
+  border-left: 5px solid var(--laranja);
+}
+
+.pedido-linha.cancelado {
+  border-left-color: var(--vermelho-claro);
+}
+
+.pedido-linha.cancelado .pedido-num,
+.pedido-linha.cancelado .pedido-corpo {
+  opacity: 0.7;
+}
+
+.pedido-linha.cancelado .pedido-total {
+  text-decoration: line-through;
+}
+
+.pedido-num {
+  font-weight: 800;
+  color: var(--laranja-escuro);
+}
+
+.pedido-corpo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pedido-meta {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.pedido-valor {
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.pedido-acoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+@media (max-width: 960px) {
+  .pedido-linha {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .pedido-num,
+  .pedido-acoes {
+    grid-column: 1 / -1;
+  }
+
+  .pedido-acoes {
+    justify-content: flex-start;
+  }
+}
+
+/* Itens vendidos, igual ao protótipo: a tabela cabe na largura do celular. */
+.titulo-espaco {
+  margin-top: 22px;
+}
+
+.tabela-itens {
+  min-width: 0;
+}
+
+.tabela-itens td:first-child {
+  overflow-wrap: anywhere;
+}
+
+.tabela-itens tfoot th {
+  border-top: 2px solid var(--contorno);
+  border-bottom: 0;
+  color: var(--creme);
+  font-size: 0.95rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.pedidos-detalhe .pedido-linha {
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+}
+
+.detalhe-caixa .detalhe-secao {
+  margin-top: 22px;
+}
+
+@media (max-width: 960px) {
+  .pedidos-detalhe .pedido-linha {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+/* WhatsApp da janela do pedido: mensagens prontas e link, igual ao protótipo. */
+.visualmente-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.whats {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--contorno);
+  min-width: 0;
+}
+
+.whats-titulo {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.whats-etapas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.whats-opcao {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* O botão de opção nativo cobre a pílula inteira, invisível, e leva o toque e o teclado. */
+.whats-opcao input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.whats-opcao:has(input:focus-visible) {
+  outline: 3px solid var(--laranja-escuro);
+  outline-offset: 2px;
+}
+
+.whats-previa {
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--fundo-2);
+  border-radius: 14px;
+  font: inherit;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.whats-fone {
+  margin: 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.whats-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+a.botao {
+  text-decoration: none;
+}
+
+a.botao.desativado {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.whats-cardapio {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.whats-cardapio .titulo-secao,
+.whats-cardapio p {
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  .whats-acoes .botao {
+    flex: 1 1 140px;
+  }
+}
+
+/* Configuração: Minha conta e Contas */
+.config {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.config-titulo {
+  margin: 0;
+}
+
+.config-titulo:focus {
+  outline: none;
+}
+
+.config-secao {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.config-secao h3 {
+  font-size: 1.2rem;
+  font-weight: 800;
+  margin: 0;
+}
+
+.config-usuario-atual {
+  margin: 0;
+}
+
+.config-forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+
+.config-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--fundo-2);
+  border: 1px solid var(--contorno);
+  border-radius: 18px;
+  padding: 16px;
+}
+
+.config-form h4 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.config-form .botao {
+  align-self: flex-start;
+}
+
+.config-aviso {
+  margin: 0;
+}
+
+.config-aviso:focus {
+  outline: 2px solid var(--verde);
+  outline-offset: 2px;
+}
+
+.config-voce {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(245, 138, 31, 0.16);
+  color: var(--creme);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.config-acoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.config-contas {
+  min-width: 0;
+}
+
+.config-contas .tabela {
+  min-width: 0;
+}
+
+.config-falha {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.config-confirmacao {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #fff0ee;
+  border: 1px solid var(--vermelho-claro);
+  border-radius: 18px;
+  padding: 16px;
+}
+
+.config-confirmacao p {
+  margin: 0;
+  font-weight: 700;
+}
+
+.config-logo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.config-logo img {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 18px;
+  border: 2px solid var(--contorno);
+}
+
+.config-arquivo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.config-cores {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.config-cores legend {
+  font-weight: 700;
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.config-cor {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 2px solid var(--contorno);
+  border-radius: 14px;
+  background: #fff;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.config-cor:has(input:checked) {
+  border-color: var(--creme);
+}
+
+.config-cor input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.config-amostra {
+  display: inline-flex;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.config-amostra span {
+  width: 18px;
+  height: 22px;
+}
+
+.config-confirmacao .config-alerta {
+  font-weight: 700;
+}
+
+@media (max-width: 700px) {
+  .config-contas thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .config-contas tr {
+    display: block;
+    border: 1px solid var(--contorno);
+    border-radius: 16px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+
+  .config-contas td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 0;
+    border: 0;
+  }
+
+  .config-contas td::before {
+    content: attr(data-rotulo);
+    font-weight: 700;
+    color: var(--creme-suave);
+  }
+
+  .config-contas td:empty {
+    display: none;
+  }
+
+  .config-form .botao {
+    align-self: stretch;
+  }
 }

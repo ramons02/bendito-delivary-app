@@ -18,6 +18,13 @@ import { venda } from './apoioMovimentos.js'
 import { criarResumo, resumoDoExemplo, resumoZeradoPorDia } from './apoioResumo.js'
 import { HISTORICO_VAZIO } from './apoioHistorico.js'
 
+// Desde a HU-013 o App confere a sessão antes de mostrar o caixa: aqui ela está ativa.
+vi.mock('../../src/services/sessaoService.js', () => ({
+  confirmar: vi.fn(async () => ({ usuario: 'admin', segundosRestantes: 28800 })),
+  entrar: vi.fn(),
+  sair: vi.fn(),
+}))
+
 vi.mock('../../src/services/diaService.js', () => ({
   buscarDiaAtual: vi.fn(),
   encerrarDia: vi.fn(),

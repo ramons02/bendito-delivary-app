@@ -1,0 +1,199 @@
+/*
+ * Folha de impressão dos relatórios do caixa. Fundo branco, texto escuro e
+ * sem sombra; o papel traz só o relatório, sem o cabeçalho do sistema, as
+ * abas, os filtros, os atalhos de período, os botões e a coluna de ações. O
+ * modo vem de `data-imprimir` no body: `lista` esconde o detalhe e `detalhe`
+ * mostra só o detalhe. A estornada continua identificada pela etiqueta e pelo
+ * texto do estorno, que não dependem de cor. `pedido` leva só o modelo escolhido
+ * na janela do pedido (o cupom ou a comanda da cozinha), em 80 mm, fundo branco
+ * e texto preto, com margem de página de 6 mm; `ambos` leva o cupom e, depois de
+ * uma quebra de página, a comanda, nas mesmas condições.
+ */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+
+  .app {
+    max-width: none;
+    padding: 0;
+  }
+
+  .cabecalho,
+  .abas,
+  .aba,
+  .nao-imprimir,
+  .historico-topo,
+  .atalhos-periodo,
+  .tabela .acao,
+  button,
+  .botao,
+  .aviso-exportacao {
+    display: none !important;
+  }
+
+  .cartao,
+  .modal,
+  .resumo-grade div,
+  .mov {
+    background: #fff !important;
+    color: #111 !important;
+    border: 1px solid #999 !important;
+    box-shadow: none !important;
+  }
+
+  .titulo-script,
+  .titulo-secao,
+  .resumo-grade dd,
+  .resumo-grade .positivo,
+  .resumo-grade .negativo,
+  .lista-def dd,
+  .mov-valor {
+    color: #111 !important;
+  }
+
+  .texto-suave,
+  .vazio-bloco,
+  .tabela th,
+  .resumo-grade dt,
+  .lista-def dt,
+  .mov-hora,
+  .mov-detalhe,
+  .mov-desc {
+    color: #333 !important;
+  }
+
+  .etiqueta {
+    background: none !important;
+    color: #111 !important;
+    border: 1px solid #666;
+  }
+
+  .mov.estornada {
+    opacity: 1;
+    border-left-color: #666 !important;
+  }
+
+  /* A lista e as movimentações vão inteiras ao papel, sem rolagem. */
+  .tabela-rolagem,
+  .movs {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .tabela {
+    min-width: 0;
+  }
+
+  .modal-fundo {
+    position: static !important;
+    inset: auto;
+    background: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .modal {
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border-radius: 0 !important;
+  }
+
+  body[data-imprimir='lista'] .modal-fundo {
+    display: none !important;
+  }
+
+  body[data-imprimir='detalhe'] .historico > :not(.modal-fundo) {
+    display: none !important;
+  }
+
+  /*
+   * Modos pedido e ambos: só o modelo da janela do pedido, sem a tela por trás,
+   * sem fundo escurecido e sem botões. No pedido, a área do modelo tem só o
+   * cupom ou só a comanda; no ambos, o cupom e a comanda, cada um numa folha.
+   */
+  body[data-imprimir='pedido'] > :not(.cupom-fundo),
+  body[data-imprimir='ambos'] > :not(.cupom-fundo) {
+    display: none !important;
+  }
+
+  body[data-imprimir='pedido'] .cupom-fundo,
+  body[data-imprimir='ambos'] .cupom-fundo {
+    display: block !important;
+  }
+
+  body[data-imprimir='pedido'] .modal-cupom,
+  body[data-imprimir='ambos'] .modal-cupom {
+    page: cupom;
+    width: 80mm !important;
+    max-width: 80mm !important;
+    margin: 0 auto;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+
+  body[data-imprimir='pedido'] .cupom,
+  body[data-imprimir='ambos'] .cupom,
+  body[data-imprimir='pedido'] .comanda,
+  body[data-imprimir='ambos'] .comanda {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  body[data-imprimir='pedido'] .cupom *,
+  body[data-imprimir='ambos'] .cupom *,
+  body[data-imprimir='pedido'] .comanda *,
+  body[data-imprimir='ambos'] .comanda *,
+  body[data-imprimir='pedido'] .cupom-cancelado,
+  body[data-imprimir='ambos'] .cupom-cancelado {
+    color: #000 !important;
+  }
+
+  body[data-imprimir='pedido'] .cupom-topo,
+  body[data-imprimir='ambos'] .cupom-topo,
+  body[data-imprimir='pedido'] .cupom-itens,
+  body[data-imprimir='ambos'] .cupom-itens,
+  body[data-imprimir='pedido'] .cupom-rodape,
+  body[data-imprimir='ambos'] .cupom-rodape,
+  body[data-imprimir='pedido'] .cupom-cancelado,
+  body[data-imprimir='ambos'] .cupom-cancelado,
+  body[data-imprimir='pedido'] .comanda-topo,
+  body[data-imprimir='ambos'] .comanda-topo,
+  body[data-imprimir='pedido'] .comanda-itens,
+  body[data-imprimir='ambos'] .comanda-itens,
+  body[data-imprimir='pedido'] .comanda-obs,
+  body[data-imprimir='ambos'] .comanda-obs {
+    border-color: #000 !important;
+  }
+
+  body[data-imprimir='pedido'] .cupom-itens li,
+  body[data-imprimir='ambos'] .cupom-itens li,
+  body[data-imprimir='pedido'] .comanda-itens li,
+  body[data-imprimir='ambos'] .comanda-itens li {
+    break-inside: avoid;
+  }
+
+  /* No modo ambos, a comanda começa numa folha nova, depois do cupom. */
+  body[data-imprimir='ambos'] .comanda {
+    margin-top: 0;
+    break-before: page;
+    page-break-before: always;
+  }
+
+  @page {
+    margin: 10mm;
+  }
+
+  @page cupom {
+    margin: 6mm;
+  }
+}
