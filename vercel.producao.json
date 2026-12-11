@@ -8,5 +8,8 @@
       "source": "/api/:path*",
       "destination": "https://91-90-80-167.sslip.io/api/:path*"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": false
+  }
 }

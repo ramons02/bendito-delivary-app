@@ -49,4 +49,11 @@ describe('configuração do Vercel por ambiente', () => {
     expect(destino).not.toContain('onrender.com')
     expect(destino).toBe(ENDERECO_PRODUCAO)
   })
+
+  it.each([
+    ['vercel.json', homologacao],
+    ['vercel.producao.json', producao],
+  ])('%s não deixa o Vercel publicar sozinho pelo GitHub', (_nome, configuracao) => {
+    expect(configuracao.git).toEqual({ deploymentEnabled: false })
+  })
 })
