@@ -3,8 +3,7 @@ name: Testes do app
 on:
   pull_request:
     branches: [main, dev]
-  push:
-    branches: [main]
+  workflow_call:
 
 jobs:
   testes:
